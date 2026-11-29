@@ -1,17 +1,17 @@
 ---
 title: 2D 액션 플랫포머
-summary: "빛을 따라 나아가는 2D 횡스크롤 액션 게임을 만들고 있습니다."
-tagline: "빛을 따라 나아가는 2D 횡스크롤 액션 게임을 만들고 있습니다."
+summary: "빛을 따라 나아가는 2D 횡스크롤 액션 게임 프로토타입입니다."
+tagline: "빛을 따라 나아가는 2D 횡스크롤 액션 게임 프로토타입입니다."
 category: Game Development
-stage: active
+stage: paused
 year: 2026
 technologies: [Unity, C#]
 wip:
   order: 1
-  status: 프로토타입 제작 중
-  now: "이동·전투와 화면 연출을 다듬고, 직접 플레이하며 조작감을 확인합니다."
+  status: 개발 잠정 중단
+  now: "현재 개발을 잠정 중단했습니다. 기존 프로토타입과 개발 기록은 유지합니다."
   image: /media/2d-action/play-forest-beast.webp
-  updated: 2026-11-22
+  updated: 2026-11-30
 media:
   poster: /media/2d-action/play-forest-beast.webp
   width: 1101
@@ -34,5 +34,5 @@ screens:
     height: 720
     caption: "개발 중 빌드 · 숲 오른쪽 끝에 보이는 빛"
     alt: "푸른 숲의 흙길 위에 칼을 든 회색 캐릭터가 서 있고, 화면 오른쪽 끝에 흰 빛이 보인다"
-notice: "화면은 개발 중인 빌드라 바뀔 수 있습니다. 숲 배경은 Digital Moons의 Parallax Forest Background를 사용했습니다."
+notice: "화면은 개발 잠정 중단 전의 프로토타입입니다. 숲 배경은 Digital Moons의 Parallax Forest Background를 사용했습니다."
 ---

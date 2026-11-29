@@ -55,7 +55,7 @@ const makes = [
   { href: '#jf', name: game.data.title, note: 'Roblox 게임' },
   { href: '#bot', name: bot.data.title, note: 'Discord 봇' },
   { href: '#today', name: '주식 연구', note: '날마다 기록' },
-  { href: '#dev', name: dev.data.title, note: '제작 중' },
+  { href: '#dev', name: dev.data.title, note: stageLabel(dev) },
 ];
 ---
 <BaseLayout title="YARONG — 게임, 봇, 주식 연구" description="Yarong이 만든 게임과 Discord 봇, 날마다 쌓는 주식 연구 기록, 바로 해 보는 반응속도 테스트." htmlClass="home-d"
@@ -176,7 +176,7 @@ const makes = [
       <p class="d-eyebrow">2D 게임 · {dev.data.wip!.status}</p>
       <h2 id="d-dev-h">{dev.data.title}</h2>
       <p class="d-sub">{dev.data.summary}</p>
-      <p class="d-now"><span>지금 하는 일</span>{dev.data.wip!.now}</p>
+      <p class="d-now"><span>{dev.data.stage === 'paused' ? '현재 상태' : '지금 하는 일'}</span>{dev.data.wip!.now}</p>
       <a class="d-link" href={`/projects/${dev.id}/`}>개발 이야기 <span aria-hidden="true">→</span></a>
     </div>
   </section>
