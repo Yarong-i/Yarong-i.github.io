@@ -57,6 +57,9 @@ const projects = defineCollection({
     screens: z.array(z.object({ src: z.string(), alt: z.string(), caption: z.string(), width: z.number().int(), height: z.number().int() })).default([]),
     playUrl: z.url().optional(),
     playLabel: z.string().optional(),
+    // A public download of a build (a GitHub Release asset, never a file in this repository): button text and a short
+    // line on what it is (platform, size, how to run).
+    download: z.object({ url: z.url(), label: z.string(), note: z.string().optional() }).optional(),
     // Introduction page (shown when `tagline` is set): one-line pitch, short highlights for Home,
     // feature list, current status, how to use it and a notice. The Markdown body is the introduction text.
     tagline: z.string().optional(),

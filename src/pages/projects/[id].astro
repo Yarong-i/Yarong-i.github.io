@@ -124,8 +124,10 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
       </div>
       <div class="intro-actions">
         {data.playUrl && <a class="btn btn-primary" href={data.playUrl} target="_blank" rel="noopener">{data.playLabel ?? '바로 이용하기'} <span class="arrow" aria-hidden="true">↗</span></a>}
+        {data.download && <a class="btn btn-primary" href={data.download.url} download>{data.download.label} <span class="arrow" aria-hidden="true">↓</span></a>}
         {portfolio && <a class="btn btn-ghost" href={`/projects/${project.id}/portfolio/`}>포트폴리오 <span class="arrow" aria-hidden="true">→</span></a>}
       </div>
+      {data.download?.note && <p class="intro-download-note">{data.download.note}</p>}
 
       {data.media && (
         <figure class="intro-media">
@@ -172,6 +174,7 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
             {statusTitle && <div><dt>상태</dt><dd><strong>{statusTitle}</strong>{statusText && <p>{statusText}</p>}</dd></div>}
             {data.howTo && <div><dt>이용 방법</dt><dd>{data.howTo}</dd></div>}
             {data.playUrl && <div><dt>플레이</dt><dd><a class="text-link" href={data.playUrl} target="_blank" rel="noopener">Roblox에서 열기 ↗</a></dd></div>}
+            {data.download && <div><dt>데모</dt><dd><a class="text-link" href={data.download.url} download>{data.download.label} ↓</a>{data.download.note && <p>{data.download.note}</p>}</dd></div>}
           </dl>
           {data.notice && <p class="intro-notice">{data.notice}</p>}
         </section>
@@ -286,6 +289,7 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
   .stage[data-stage='live']::before, .stage[data-stage='operating']::before { content: ''; display: inline-block; width: .5rem; height: .5rem; margin-right: .45rem; border-radius: 50%; background: #3FD18A; vertical-align: .08em; }
   .intro-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
   .intro-actions .btn { min-height: 3.1rem; }
+  .intro-download-note { margin: .6rem 0 0; color: var(--faint); font-size: .85rem; }
   .intro-media { margin: clamp(2rem, 5vw, 3rem) 0 0; }
   .intro-poster-link { display: block; border-radius: 18px; overflow: hidden; }
   .intro-poster { width: 100%; height: auto; border-radius: 18px; transition: transform 600ms var(--ease); }

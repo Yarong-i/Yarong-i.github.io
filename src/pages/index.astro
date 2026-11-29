@@ -177,6 +177,12 @@ const makes = [
       <h2 id="d-dev-h">{dev.data.title}</h2>
       <p class="d-sub">{dev.data.summary}</p>
       <p class="d-now"><span>{dev.data.stage === 'paused' ? '현재 상태' : '지금 하는 일'}</span>{dev.data.wip!.now}</p>
+      {dev.data.download && (
+        <div class="d-dev-dl">
+          <a class="d-btn d-btn-main" href={dev.data.download.url} download>{dev.data.download.label} <span aria-hidden="true">↓</span></a>
+          {dev.data.download.note && <p class="d-fine">{dev.data.download.note}</p>}
+        </div>
+      )}
       <a class="d-link" href={`/projects/${dev.id}/`}>개발 이야기 <span aria-hidden="true">→</span></a>
     </div>
   </section>
@@ -430,6 +436,8 @@ const makes = [
   }
   .d-dev-text { display: grid; gap: .5rem; justify-items: start; }
   .d-dev-text h2 { font-size: clamp(2.4rem, 5vw, 4.4rem); }
+  .d-dev-dl { display: grid; gap: .35rem; justify-items: start; margin-top: .4rem; }
+  .d-dev-dl .d-btn { white-space: normal; text-align: center; }
 
   /* ⑥ Updates and ⑦ the rest: compact. */
   .d-row-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .4rem; }

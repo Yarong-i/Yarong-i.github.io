@@ -1,11 +1,15 @@
 ---
-title: 2D 액션 플랫포머
+title: 윤슬
 summary: "빛을 따라 나아가는 2D 횡스크롤 액션 게임 프로토타입입니다."
 tagline: "빛을 따라 나아가는 2D 횡스크롤 액션 게임 프로토타입입니다."
 category: Game Development
 stage: paused
 year: 2026
 technologies: [Unity, C#]
+download:
+  url: https://github.com/Yarong-i/Yarong-i.github.io/releases/download/yunseul-stage1-demo-01/Yunseul_Stage1_Demo_01_Windows.zip
+  label: 1스테이지 데모 다운로드 · Windows
+  note: "ZIP 69MB · Windows 64비트 · 압축을 모두 푼 뒤 LightPrototype.exe 실행"
 wip:
   order: 1
   status: 개발 잠정 중단
