@@ -53,13 +53,24 @@ export function cumHtml(c: import('./live-cumulative').Cum | null, state: 'loadi
     <p class="lt-cum-note">${esc(md(c.through))} 마감까지 확정${c.pendingFrom ? ` · 이후 ${esc(c.why ?? '비용 확인 중')}` : ''}</p></section>`;
 }
 /** Fees and taxes belong to the day report, never allocate them to individual trades. */
+/**
+ * The day's fees and taxes (one figure per day, from the post-close report) belong only to the shares sold that day
+ * when everything traded that day was bought and sold that same day: no shares carried in (their buy fee was paid on
+ * an earlier day and is not in this figure) and none left at the close (the unsold part's buy fee is in it). Holding
+ * 0 shares at the close alone is not enough.
+ */
+export const dayCostsSeparable = (d: Day) => d.heldAfter === 0 && d.trades.every((t) => !t.carry && !(t.heldBefore ?? 0));
 export function dailyNetHtml(d: Day | null | undefined) {
   const sale = !!d && d.sellAmount > 0;
-  const known = sale && d.costConfirmed && d.fee !== null && d.tax !== null;
-  const net = known ? d.realizedPnl - d.fee! - d.tax! : null;
-  const cost = sale ? d.sellAmount - d.realizedPnl : 0;
-  const detail = known ? (cost > 0 ? pctHtml(net! / cost * 100) : DASH) : sale ? '비용 확인 중' : '매도 전';
-  return `<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>${pnlHtml(net)} <small>${detail}</small></dd></div>`;
+  const arrived = sale && d.costConfirmed && d.fee !== null && d.tax !== null;
+  const separable = arrived && dayCostsSeparable(d!);
+  const net = separable ? d!.realizedPnl - d!.fee! - d!.tax! : null;
+  const cost = sale ? d!.sellAmount - d!.realizedPnl : 0;
+  const value = !sale ? `${pnlHtml(null)} <small>매도 전</small>`
+    : !arrived ? '<span class="lt-flat">비용 확인 중</span>'
+    : !separable ? '<span class="lt-flat">매도분 비용 구분 불가</span>'
+    : `${pnlHtml(net)} <small>${cost > 0 ? pctHtml(net! / cost * 100) : DASH}</small>`;
+  return `<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>${value}</dd></div>`;
 }
 export const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 export const kstClock = (iso: string, len = 8) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(11, 11 + len);
