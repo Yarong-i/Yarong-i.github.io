@@ -35,6 +35,15 @@ export const pnlHtml = (v: number | null | undefined, known = true) => {
 };
 export const pctHtml = (v: number | null | undefined) => (v === null || v === undefined ? `<span class="lt-flat">${DASH}</span>`
   : `<span class="${v > 0 ? 'lt-up' : v < 0 ? 'lt-down' : 'lt-flat'}">${v > 0 ? '+' : ''}${esc(v.toFixed(2))}%</span>`);
+/** Fees and taxes belong to the day report, never allocate them to individual trades. */
+export function dailyNetHtml(d: Day | null | undefined) {
+  const sale = !!d && d.sellAmount > 0;
+  const known = sale && d.costConfirmed && d.fee !== null && d.tax !== null;
+  const net = known ? d.realizedPnl - d.fee! - d.tax! : null;
+  const cost = sale ? d.sellAmount - d.realizedPnl : 0;
+  const detail = known ? (cost > 0 ? pctHtml(net! / cost * 100) : DASH) : sale ? '비용 확인 중' : '매도 전';
+  return `<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>${pnlHtml(net)} <small>${detail}</small></dd></div>`;
+}
 export const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 export const kstClock = (iso: string, len = 8) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(11, 11 + len);
 export const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
@@ -201,7 +210,7 @@ function heroHtml(h: Hero, small = false) {
     <p class="lt-stage">${tagText(h.stage, h.live)}</p>
     <p class="lt-stock-name"><strong>${esc(h.name)}</strong>${h.code ? `<small>${esc(h.code)}</small>` : ''}</p>
     <p class="lt-stock-state">${esc(h.state)}</p>
-    <dl class="lt-hero-nums"><div><dt>${esc(h.amountLabel)}</dt><dd>${esc(won(h.amount))}</dd></div><div><dt>실현손익</dt><dd>${pnlHtml(h.pnl, h.pnlKnown)}</dd></div></dl>
+    <dl class="lt-hero-nums"><div><dt>${esc(h.amountLabel)}</dt><dd>${esc(won(h.amount))}</dd></div><div><dt>실현손익 <small>비용 전</small></dt><dd>${pnlHtml(h.pnl, h.pnlKnown)}</dd></div></dl>
     ${flowHtml(h.flow)}</div>`;
 }
 const heroesHtml = (hs: Hero[]) => `<div class="lt-heroes">${hs.map((h, k) => heroHtml(h, k > 0)).join('')}</div>`;
@@ -286,15 +295,14 @@ export function homeBodyHtml(s: Snapshot | null, error: boolean): string {
   }
   const date = d?.date ?? op?.tradingDate ?? null;
   const lead = d?.trades.find(isCandidate);
-  const anySale = !!d?.trades.some(sold);
   const evs = eventsOf(s).filter((e) => !date || kstDay(Date.parse(e.at)) === date).slice(-3).reverse();
   return `<p class="lt-dateline"><span>대상 날짜</span> <strong>${date ? esc(mdw(date)) : DASH}</strong>${d ? ` ${resultTag(d.result)}` : ''}${d && !isLive(d, op) ? ' <small>그날 마감 기준</small>' : ''}</p>
     ${heroesHtml(stockHeroes(d, op, s.records))}
     <dl class="lt-nums lt-nums-4">
       <div><dt>보유 수량</dt><dd>${esc(shares(d?.heldAfter))}</dd></div>
-      <div><dt>실현손익</dt><dd>${pnlHtml(d?.realizedPnl, anySale)}</dd></div>
+      ${dailyNetHtml(d)}
       <div><dt>평균 체결가</dt><dd>${esc(won(lead?.avgBuyPrice ?? null))}</dd></div>
-      <div><dt>청산 수익률 <small>매도분 원가 대비</small></dt><dd>${pctHtml(d?.trades.find((t) => t.returnPct !== null)?.returnPct ?? null)}</dd></div>
+      <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(d?.trades.find((t) => t.returnPct !== null)?.returnPct ?? null)}</dd></div>
     </dl>
     <div class="lt-recent"><span class="lt-target-label">최근 이벤트</span>${evs.length ? timelineHtml(evs) : `<p>${DASH}</p>`}</div>
     ${date ? `<p class="lt-go"><a class="lt-day-link" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a></p>` : ''}`;
@@ -356,8 +364,8 @@ export function tradeHtml(t: Trade) {
       <div><dt>취소 결과</dt><dd>${esc(cancelText(t))}</dd></div>`}
       <div><dt>${t.carry ? '이월분 매도' : '종가 매도'}</dt><dd>${esc(sellText(t))}</dd></div>
       <div><dt>이월 잔량</dt><dd>${esc(shares(t.heldAfter))}</dd></div>
-      <div><dt>실현손익</dt><dd>${pnlHtml(t.realizedPnl, sold(t))}</dd></div>
-      <div><dt>청산 수익률 <small>매도분 원가 대비</small></dt><dd>${pctHtml(t.returnPct)}</dd></div>
+      <div><dt>실현손익 <small>비용 전</small></dt><dd>${pnlHtml(t.realizedPnl, sold(t))}</dd></div>
+      <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(t.returnPct)}</dd></div>
     </dl></section>`;
 }
 const navHtmlFor = (nav: { prev?: string; next?: string }) => `<p class="lt-nav">${nav.prev ? `<a href="${esc(dayLink(nav.prev))}">← ${esc(mdw(nav.prev))}</a>` : '<span></span>'}<a href="/live/">목록으로</a>${nav.next ? `<a href="${esc(dayLink(nav.next))}">${esc(mdw(nav.next))} →</a>` : '<span></span>'}</p>`;
@@ -388,6 +396,7 @@ export function dayHtml(date: string, s: Snapshot | null, focus: string | null, 
   }
   const totals = d ? `<dl class="lt-nums lt-nums-4">
       <div><dt>실제 매수금액</dt><dd>${esc(won(d.buyAmount))}</dd></div>
+      ${dailyNetHtml(d)}
       <div><dt>실현손익 <small>비용 전</small></dt><dd>${pnlHtml(d.realizedPnl, d.trades.some(sold))}</dd></div>
       <div><dt>평가손익</dt><dd>${pnlHtml(d.unrealizedPnl)}</dd></div>
       <div><dt>남은 수량</dt><dd>${esc(shares(d.heldAfter))}</dd></div></dl>

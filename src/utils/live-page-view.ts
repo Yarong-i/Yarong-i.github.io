@@ -7,7 +7,7 @@ import { formatTime } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { LiveResearchDay } from './live-research';
 import {
-  esc, tagText, tag, empty, won, shares, pnlHtml, pctHtml, kstDay, kstClock, isLive, sold, resultLabel, resultDetail,
+  dailyNetHtml, esc, tagText, tag, empty, won, shares, pnlHtml, pctHtml, kstDay, kstClock, isLive, sold, resultLabel, resultDetail,
   eventsOf, timelineHtml, tradeHtml, dayLink, stockHeroes,
 } from './live-trading-view';
 type Snapshot = z.infer<typeof snapshotSchema>;
@@ -106,7 +106,7 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
     <details class="basis"><summary>성과 기준 보기</summary><div class="basis-body">
       <p><strong>당일 청산 수익률</strong> 그날 매도 체결된 수량의 실현손익 ÷ 그 수량의 매입원가(평균단가 기준). 이월분을 판 날은 그 매도도 포함합니다. 그날 매도가 없으면 ‘—’입니다.</p>
       <p><strong>누적 매도분 원가 대비 수익률</strong> 실전 시작일부터의 실현손익 합 ÷ 지금까지 매도된 수량의 매입원가 합. 날짜별 수익률을 곱해 잇지 않습니다.</p>
-      <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 모두 수수료·제세금 차감 전이며 입출금은 수익으로 보지 않습니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
+      <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 이 표는 수수료·제세금 차감 전이며 입출금은 수익으로 보지 않습니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
     </div></details>
     <p class="links">${date ? `<a class="go" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a>` : ''}<a class="go quiet" href="#records">날짜별 기록 <span aria-hidden="true">→</span></a></p>
   </div>`;
@@ -122,7 +122,7 @@ export function recordsHtml(ix: Index | null, research: LiveResearchDay[], today
     const name = r?.run?.name ?? ix.model;
     const status = row ? `실전 ${resultLabel(row.result)}` : '예정';
     const detail = row ? resultDetail(row.result, row.reason) : '첫 운영일';
-    const realized = row && (row.sellAmount ?? 0) > 0 ? ` · 실현 ${pnlHtml(row.realizedPnl)}` : '';
+    const realized = row && (row.sellAmount ?? 0) > 0 ? ` · 비용 전 실현손익 ${pnlHtml(row.realizedPnl)}` : '';
     return `<li><a class="day-date" href="${esc(dayLink(date))}">${esc(longDate(date))}</a>
       <ul class="runs"><li><a href="${esc(dayLink(date))}#${esc(slugOf(r))}">
         <span class="model">${esc(name)}</span>
@@ -213,6 +213,7 @@ export function dayDetailHtml(date: string, s: Snapshot | null, research: LiveRe
     const heroes = stockHeroes(d, op, s!.records);
     const totals = `<dl class="lp-nums"><div><dt>실제 매수금액</dt><dd>${esc(won(d.buyAmount))}</dd></div>
       <div><dt>실제 매도금액</dt><dd>${esc(won(d.sellAmount))}</dd></div>
+      ${dailyNetHtml(d)}
       <div><dt>실현손익 <small>비용 전</small></dt><dd>${pnlHtml(d.realizedPnl, d.trades.some(sold))}</dd></div>
       <div><dt>평가손익</dt><dd>${pnlHtml(d.unrealizedPnl)}</dd></div>
       <div><dt>남은 수량</dt><dd>${esc(shares(d.heldAfter))}</dd></div></dl>
