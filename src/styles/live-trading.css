@@ -149,3 +149,19 @@
   .lt-body .lt-table td:nth-child(3) { grid-column: 1; }
   .lt-body .lt-table td.num { grid-row: 1; grid-column: 2; }
 }
+
+/* ---- 누적 실전 성과 (left column): two numbers first, the rest small; no card */
+.lt-side .lt-cum { display: grid; gap: .25rem; margin: .9rem 0 .2rem; padding-top: .8rem; border-top: 1px solid var(--line); width: 100%; }
+.lt-side .lt-cum-h { margin: 0 0 .15rem; color: var(--faint); font: 600 .74rem var(--body); }
+.lt-side .lt-cum-net { margin: 0; font: 800 clamp(1.9rem, 3vw, 2.5rem)/1.05 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.lt-side .lt-cum-pct { margin: 0; font: 800 1.2rem/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.lt-side .lt-cum-pct small { margin-left: .35rem; color: var(--faint); font: 600 .74rem var(--body); }
+.lt-side .lt-cum-meta { display: grid; gap: .15rem; margin: .45rem 0 0; }
+.lt-side .lt-cum-meta div { display: flex; flex-wrap: wrap; gap: .1rem .6rem; }
+.lt-side .lt-cum-meta dt { color: var(--faint); font: 600 .76rem/1.5 var(--body); min-width: 8.5rem; }
+.lt-side .lt-cum-meta dd { margin: 0; color: var(--muted); font: 600 .8rem/1.5 var(--body); font-variant-numeric: tabular-nums; }
+.lt-side .lt-cum-meta dd small { color: var(--faint); font-weight: 500; }
+.lt-side .lt-cum-note { margin: .2rem 0 0; color: var(--faint); font: 500 .76rem/1.5 var(--body); }
+.lt-side .lt-up { color: #FF7A6E; }
+.lt-side .lt-down { color: #7FA6FF; }
+.lt-side .lt-flat { color: var(--muted); }

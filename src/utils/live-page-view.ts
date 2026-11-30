@@ -160,14 +160,14 @@ function actionSteps(t: Trade | undefined, d: Day, s: Snapshot, live: boolean): 
   if (!t.filledQty) { steps.push({ label: '체결', state: 'failed', note: `0주 체결 · 미체결${cancel}`, at: at('cancel_confirmed', 'unfilled') }); return steps; }
   const partial = t.filledQty < (t.orderQty ?? 0);
   steps.push({ label: partial ? '일부 체결' : '체결', state: t.orderState === 'buy_partial' || t.orderState === 'cancel_requested' ? cur(true) : 'done',
-    note: `${t.filledQty}/${t.orderQty}주 · 평균 ${won(t.avgBuyPrice)} · ${won(t.buyAmount)}${cancel}`, at: at('buy_partial', 'holding') });
+    note: `${t.filledQty}/${t.orderQty}주 · 평균 매수가 ${won(t.avgBuyPrice)} · ${won(t.buyAmount)}${cancel}`, at: at('buy_partial', 'holding') });
   const holdingNow = t.heldAfter > 0 && t.sellOrderQty === null;
   steps.push({ label: '보유', state: cur(holdingNow), note: `${shares(t.filledQty)} 보유${t.heldAfter && !holdingNow ? ` → 마감 ${shares(t.heldAfter)}` : ''}` });
   steps.push({ label: '청산 조건 감시', state: cur(holdingNow), note: `−1.5%·+3% 관찰만 · 주문 아님${obs.length ? ` · ${obs.map((e) => `${kstClock(e.at, 5)} ${e.text.startsWith('+3') ? '+3%' : '−1.5%'} 도달`).join(', ')}` : ''}`, at: obs[0]?.at });
   if (t.sellOrderQty === null) return steps;
   const sellLive = t.heldAfter > 0 && t.sellCancelState !== 'confirmed';
   steps.push({ label: '매도 주문', state: cur(sellLive && !t.sellQty), note: `${shares(t.sellOrderQty)} 종가 단일가 · 접수${t.sellQty ? ` · ${t.sellQty}/${t.sellOrderQty}주 체결` : ' · 체결 전'}`, at: at('sell_submitted') });
-  if (!t.heldAfter) steps.push({ label: '청산', state: 'done', note: `${shares(t.sellQty)} 매도 · 평균 ${won(t.avgSellPrice)} · ${won(t.sellAmount)}`, at: at('closed') });
+  if (!t.heldAfter) steps.push({ label: '청산', state: 'done', note: `${shares(t.sellQty)} 매도 · 평균 매도가 ${won(t.avgSellPrice)} · ${won(t.sellAmount)}`, at: at('closed') });
   else if (t.sellCancelState === 'confirmed') steps.push({ label: '청산', state: 'failed', note: `${shares(t.sellQty)} 매도 · ${shares(t.heldAfter)} 다음 거래일 이월`, at: at('carried') });
   else steps.push({ label: '청산', state: cur(true), note: t.sellQty ? `일부 매도 ${t.sellQty}/${t.sellOrderQty}주` : '체결 대기' });
   return steps;

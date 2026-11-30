@@ -35,6 +35,23 @@ export const pnlHtml = (v: number | null | undefined, known = true) => {
 };
 export const pctHtml = (v: number | null | undefined) => (v === null || v === undefined ? `<span class="lt-flat">${DASH}</span>`
   : `<span class="${v > 0 ? 'lt-up' : v < 0 ? 'lt-down' : 'lt-flat'}">${v > 0 ? '+' : ''}${esc(v.toFixed(2))}%</span>`);
+/** 누적 실전 성과 (left column): net after costs first, then the cost-weighted rate; period, basis and costs below. */
+export function cumHtml(c: import('./live-cumulative').Cum | null, state: 'loading' | 'failed' | 'ok'): string {
+  const head = '<h3 class="lt-cum-h">누적 실전 성과</h3>';
+  if (!c) return `<section class="lt-cum">${head}<p class="lt-cum-net lt-flat">${state === 'failed' ? '미연동' : '확인 중'}</p>${state === 'failed' ? '<p class="lt-cum-note">공개 기록을 읽지 못했습니다 · 다시 시도 중</p>' : ''}</section>`;
+  if (c.state === 'waiting') return `<section class="lt-cum">${head}<p class="lt-cum-net lt-flat">집계 대기</p>
+    <p class="lt-cum-pct"><span class="lt-flat">${DASH}</span> <small>매도분 매입원가 대비 · 비용 후</small></p>
+    <p class="lt-cum-note">${c.pendingFrom ? `${esc(md(c.pendingFrom))}부터 ${esc(c.why)}` : esc(c.why)}</p></section>`;
+  return `<section class="lt-cum">${head}
+    <p class="lt-cum-net">${pnlHtml(c.net)}</p>
+    <p class="lt-cum-pct">${pctHtml(c.pct)} <small>매도분 매입원가 대비 · 비용 후</small></p>
+    <dl class="lt-cum-meta">
+      <div><dt>집계 기간</dt><dd>${esc(md(c.since))} ~ ${esc(md(c.through))} 마감</dd></div>
+      <div><dt>누적 매도분 매입원가</dt><dd>${esc(won(c.basis))}</dd></div>
+      <div><dt>누적 수수료·제세금</dt><dd>${esc(won(c.fee + c.tax))} <small>수수료 ${esc(won(c.fee))} · 제세금 ${esc(won(c.tax))}</small></dd></div>
+    </dl>
+    <p class="lt-cum-note">${esc(md(c.through))} 마감까지 확정${c.pendingFrom ? ` · 이후 ${esc(c.why ?? '비용 확인 중')}` : ''}</p></section>`;
+}
 /** Fees and taxes belong to the day report, never allocate them to individual trades. */
 export function dailyNetHtml(d: Day | null | undefined) {
   const sale = !!d && d.sellAmount > 0;
@@ -171,10 +188,10 @@ function candidateHero(d: Day | null, op: Op | null | undefined, t: Trade | unde
     return { ...base, stage: '매수 주문 접수', state: t.filledQty ? `${shares(t.orderQty)} 주문 · ${shares(t.filledQty)} 체결${c}` : `${shares(t.orderQty)} 주문 접수 · 체결 전`, live: true };
   }
   if (!t.filledQty) return { ...base, stage: '매수 미체결', state: `${shares(t.orderQty)} 주문 · 0주 체결 · 잔량 ${shares(t.cancelledQty || t.orderQty)} 취소 확인` };
-  if (!t.heldAfter) return { ...base, stage: '매도 완료', state: `${shares(t.filledQty)} 매수 · ${shares(t.sellQty)} 매도 · 평균 ${won(t.avgSellPrice)}` };
+  if (!t.heldAfter) return { ...base, stage: '매도 완료', state: `${shares(t.filledQty)} 매수 · ${shares(t.sellQty)} 매도 · 평균 매도가 ${won(t.avgSellPrice)}` };
   const sell = t.sellOrderQty === null ? (now ? `${T.sell} 종가 매도 예정` : '다음 거래일 시가 매도 예정')
     : t.sellCancelState === 'confirmed' ? `종가 ${shares(t.sellQty)} 매도 · ${shares(t.heldAfter)} 다음 거래일 이월` : '종가 매도 주문 접수 · 체결 전';
-  return { ...base, stage: '보유 중', state: `${shares(t.heldAfter)} 보유 · 평균 ${won(t.avgBuyPrice)} · ${sell}`, live: now };
+  return { ...base, stage: '보유 중', state: `${shares(t.heldAfter)} 보유 · 평균 매수가 ${won(t.avgBuyPrice)} · ${sell}`, live: now };
 }
 
 function carryHero(d: Day, op: Op | null | undefined, t: Trade | undefined, sym: { symbol: string; name: string | null }, buyDate: string | null): Hero {
@@ -184,7 +201,7 @@ function carryHero(d: Day, op: Op | null | undefined, t: Trade | undefined, sym:
   const base = { stage: '이월 보유 · 매도 우선', name: sym.name ?? sym.symbol, code: sym.symbol, live: now, flow: flowOf(d, op, t, true),
     amountLabel: '매도 금액', amount: t ? t.sellAmount : null, pnl: t ? t.realizedPnl : null, pnlKnown: sold(t) };
   if (!t || t.sellOrderQty === null) return { ...base, state: `${shares(held)} 이월${from} · ${now ? `${T.buy} 시가 매도 예정` : '매도 기록 없음'}` };
-  if (!t.heldAfter) return { ...base, live: false, stage: '이월 보유 · 매도 완료', state: `${shares(t.sellQty)} 매도${from} · 평균 ${won(t.avgSellPrice)}` };
+  if (!t.heldAfter) return { ...base, live: false, stage: '이월 보유 · 매도 완료', state: `${shares(t.sellQty)} 매도${from} · 평균 매도가 ${won(t.avgSellPrice)}` };
   return { ...base, state: `${shares(held)} 이월${from} · ${shares(t.sellQty)} 매도${t.sellCancelState === 'requested' ? ' · 잔량 취소 확인 중' : t.sellCancelState === 'confirmed' ? ` · ${shares(t.heldAfter)} 계속 이월` : ' · 매도 주문 접수'}` };
 }
 
@@ -301,7 +318,7 @@ export function homeBodyHtml(s: Snapshot | null, error: boolean): string {
     <dl class="lt-nums lt-nums-4">
       <div><dt>보유 수량</dt><dd>${esc(shares(d?.heldAfter))}</dd></div>
       ${dailyNetHtml(d)}
-      <div><dt>평균 체결가</dt><dd>${esc(won(lead?.avgBuyPrice ?? null))}</dd></div>
+      <div><dt>평균 매수가</dt><dd>${esc(won(lead?.avgBuyPrice ?? null))}</dd></div>
       <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(d?.trades.find((t) => t.returnPct !== null)?.returnPct ?? null)}</dd></div>
     </dl>
     <div class="lt-recent"><span class="lt-target-label">최근 이벤트</span>${evs.length ? timelineHtml(evs) : `<p>${DASH}</p>`}</div>
@@ -352,14 +369,14 @@ function cancelText(t: Trade) {
 function sellText(t: Trade) {
   if (t.sellOrderQty === null) return t.heldAfter ? '아직 없음 · −1.5%·+3%는 관찰만' : DASH;
   const c = t.sellCancelState === 'confirmed' ? ` · 잔량 ${shares(t.sellCancelledQty)} 취소 확인` : t.sellCancelState === 'requested' ? ' · 잔량 취소 요청 중' : '';
-  return `${shares(t.sellQty)} / 주문 ${shares(t.sellOrderQty)} · 평균 ${won(t.avgSellPrice)} · ${won(t.sellAmount)}${c}`;
+  return `${shares(t.sellQty)} / 주문 ${shares(t.sellOrderQty)} · 평균 매도가 ${won(t.avgSellPrice)} · ${won(t.sellAmount)}${c}`;
 }
 export function tradeHtml(t: Trade) {
   return `<section class="lt-trade"><h4>${esc(t.name ?? t.symbol)} <small>${esc(t.symbol)}${t.carry ? ' · 이월 보유 · 매도 우선' : ''}</small>${t.orderState && t.orderState in labels ? ` ${tag(t.orderState as Status)}` : ''}</h4>
     <dl class="lt-kv">
       ${t.carry ? `<div><dt>전일 이월</dt><dd>${esc(shares(t.heldBefore ?? null))}</dd></div>` : `<div><dt>주문 수량</dt><dd>${esc(shares(t.orderQty))}</dd></div>
       <div><dt>체결 수량</dt><dd>${esc(shares(t.filledQty))}</dd></div>
-      <div><dt>평균 체결가</dt><dd>${esc(won(t.avgBuyPrice))}</dd></div>
+      <div><dt>평균 매수가</dt><dd>${esc(won(t.avgBuyPrice))}</dd></div>
       <div><dt>매수 금액</dt><dd>${esc(won(t.buyAmount))}</dd></div>
       <div><dt>취소 결과</dt><dd>${esc(cancelText(t))}</dd></div>`}
       <div><dt>${t.carry ? '이월분 매도' : '종가 매도'}</dt><dd>${esc(sellText(t))}</dd></div>
