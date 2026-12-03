@@ -33,14 +33,14 @@ const anyUnverified = [...cellsOf.values()].some((c) => c.basis.unverified.lengt
 const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
 ---
 <div class="today" data-research-today data-date={iso} data-titled={titled ? 'true' : undefined}>
-  <div class="head">
+  {!titled && <div class="head">
     <p class="label"><span data-today-label>{day ? '최근 주식 연구' : '오늘의 주식 연구'}</span> {day && <span class="recent" data-recent>최근 기록</span>}</p>
     {day ? (
       <p class="date"><span class="sr-only">추천 대상 거래일 </span><time datetime={iso}><span class="md">{parts.month}.{parts.day}</span><span class="dow">{parts.weekday}</span></time><span class="yr">추천 대상 거래일 · {parts.year}</span></p>
     ) : (
       <p class="date"><span class="md empty">기록 전</span></p>
     )}
-  </div>
+  </div>}
 
   {!day && <p class="note">첫 연구일을 등록하면 거래일, 모델별 추천 종목과 점수, 모의 성과가 여기에 표시됩니다.</p>}
   {day && day.data.market === 'closed' && <p class="state"><strong>휴장</strong> 이 거래일에는 추천이 없습니다.</p>}
@@ -51,7 +51,7 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
       <p class="perf-label"><strong>기본 1순위 전략 · 모의 성과</strong>{startDate ? <span>누적 시작 {short(startDate)}</span> : starts.length > 1 && <span>누적 기간은 모델별</span>}<span>비용 전 · 실제 주문 아님</span></p>
       <table class="picks">
         <caption class="sr-only">{iso} 모델별 추천과 기본 1순위 전략 모의 성과</caption>
-        <thead><tr><th scope="col">모델</th><th scope="col">추천 종목</th><th scope="col" class="num c-score">점수</th><th scope="col" class="num c-day">하루</th><th scope="col" class="num c-cum">누적</th></tr></thead>
+        <thead><tr><th scope="col">모델</th><th scope="col">추천 종목</th><th scope="col" class="num c-score">점수</th><th scope="col" class="num c-day">하루 수익률</th><th scope="col" class="num c-cum">누적 수익률</th></tr></thead>
         {day.data.models.map((run) => {
           const picks = homePicks(run);
           const rows = Math.max(picks.length, 1);
@@ -59,7 +59,7 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
           const sent = formatStamp(run.premarket.publishedAt, false);
           const cells = cellsOf.get(run.model)!;
           const perfCells = [cells.day, cells.cum].map((c, i) => (
-            <td rowspan={rows} class:list={['num', 'perf', c.tone]} data-label={i === 0 ? '하루' : '누적'}>
+            <td rowspan={rows} class:list={['num', 'perf', c.tone]} data-label={i === 0 ? '하루 수익률' : '누적 수익률'}>
               {/* The return on the first line (lined up with the header); its state on a smaller line under it. */}
               <span class="v">{c.text}</span>
               {c.note && <small class="note">{c.note}</small>}
@@ -150,6 +150,8 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
 </script>
 <style>
   .today { container-type: inline-size; display: grid; align-content: start; gap: .7rem; padding-top: .9rem; border-top: 2px solid var(--text); }
+  .today[data-titled] { border: 0; padding-top: .55rem; }
+  .today[data-titled] .perf .v { font-size: 1.12rem; }
   .label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem; color: var(--muted); font: 700 .8rem var(--body); letter-spacing: .06em; }
   .recent { padding: .1rem .5rem; border: 1px solid #E3A008; border-radius: 999px; color: #F5C451; font: 700 .72rem var(--body); letter-spacing: 0; }
   .date { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .6rem; margin: 0; }

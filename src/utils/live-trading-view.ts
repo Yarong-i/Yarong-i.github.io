@@ -35,23 +35,28 @@ export const pnlHtml = (v: number | null | undefined, known = true) => {
 };
 export const pctHtml = (v: number | null | undefined) => (v === null || v === undefined ? `<span class="lt-flat">${DASH}</span>`
   : `<span class="${v > 0 ? 'lt-up' : v < 0 ? 'lt-down' : 'lt-flat'}">${v > 0 ? '+' : ''}${esc(v.toFixed(2))}%</span>`);
-/** 누적 실전 성과 (left column): net after costs first, then the cost-weighted rate; period, basis and costs below. */
-export function cumHtml(c: import('./live-cumulative').Cum | null, state: 'loading' | 'failed' | 'ok'): string {
-  const head = '<h3 class="lt-cum-h">누적 실전 성과</h3>';
-  if (!c) return `<section class="lt-cum">${head}<p class="lt-cum-net lt-flat">${state === 'failed' ? '미연동' : '확인 중'}</p>${state === 'failed' ? '<p class="lt-cum-note">공개 기록을 읽지 못했습니다 · 다시 시도 중</p>' : ''}</section>`;
-  if (c.state === 'waiting') return `<section class="lt-cum">${head}<p class="lt-cum-net lt-flat">집계 대기</p>
-    <p class="lt-cum-pct"><span class="lt-flat">${DASH}</span> <small>매도분 매입원가 대비 · 비용 후</small></p>
-    <p class="lt-cum-note">${c.pendingFrom ? `${esc(md(c.pendingFrom))}부터 ${esc(c.why)}` : esc(c.why)}</p></section>`;
-  return `<section class="lt-cum">${head}
-    <p class="lt-cum-net">${pnlHtml(c.net)}</p>
-    <p class="lt-cum-pct">${pctHtml(c.pct)} <small>매도분 매입원가 대비 · 비용 후</small></p>
-    <dl class="lt-cum-meta">
-      <div><dt>집계 기간</dt><dd>${esc(md(c.since))} ~ ${esc(md(c.through))} 마감</dd></div>
-      <div><dt>누적 매도분 매입원가</dt><dd>${esc(won(c.basis))}</dd></div>
-      <div><dt>누적 수수료·제세금</dt><dd>${esc(won(c.fee + c.tax))} <small>수수료 ${esc(won(c.fee))} · 제세금 ${esc(won(c.tax))}</small></dd></div>
-    </dl>
-    <p class="lt-cum-note">${esc(md(c.through))} 마감까지 확정${c.pendingFrom ? ` · 이후 ${esc(c.why ?? '비용 확인 중')}` : ''}</p></section>`;
+export function performancePair(c: import('./live-cumulative').Cum | null) {
+  const confirmed = c?.state === 'confirmed' ? c : null;
+  const period = confirmed ? `${confirmed.since.replaceAll('-', '.')} – ${confirmed.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후`
+    + (confirmed.pendingFrom ? ` · ${confirmed.why}` : '') : c?.why ?? '공개 마감 기록 확인 중';
+  return `<dl class="lt-pair"><div><dt>누적 순손익</dt><dd>${confirmed ? pnlHtml(confirmed.net) : '집계 대기'}</dd></div>
+    <div><dt>누적 실전 수익률</dt><dd>${confirmed ? pctHtml(confirmed.pct) : '—'}</dd></div></dl>
+    <small class="lt-period">${esc(period)}</small>`;
 }
+
+export function glanceStatus(s: Snapshot | null, status: string) {
+  const date = s?.operation?.tradingDate ?? s?.day?.date;
+  const d = s?.day?.date === date ? s?.day : null;
+  const hero = d ? stockHeroes(d, s?.operation, s?.records)[0] : null;
+  return [date && md(date), status, hero?.name, hero?.stage].filter(Boolean).join(' · ');
+}
+export function costBreakdown(c: import('./live-cumulative').Cum) {
+  if (c.state !== 'confirmed') return empty(c.why);
+  return `<dl class="lt-nums"><div><dt>누적 매도분 매입원가</dt><dd>${esc(won(c.basis))}</dd></div>
+    <div><dt>누적 수수료</dt><dd>${esc(won(c.fee))}</dd></div>
+    <div><dt>누적 제세금</dt><dd>${esc(won(c.tax))}</dd></div></dl>`;
+}
+
 /** Fees and taxes belong to the day report, never allocate them to individual trades. */
 /**
  * The day's fees and taxes (one figure per day, from the post-close report) belong only to the shares sold that day
@@ -305,7 +310,8 @@ export function homeSideHtml(s: Snapshot | null, statusText: string): string {
 
 export function homeBodyHtml(s: Snapshot | null, error: boolean): string {
   if (!s) return empty(error ? '기록 확인 불가 · 미연동' : '미연동 · 실제 기록 연결 전');
-  const op = s.operation, d = s.day ?? null;
+  const op = s.operation;
+  const d = op && s.day?.date !== op.tradingDate ? null : s.day ?? null;
   if (op?.phase === 'before_start' && !d) {
     // Before the first day: one group around "첫 운영 대기"; empty performance stays small, nothing invented.
     return `<div class="lt-wait">
@@ -323,8 +329,23 @@ export function homeBodyHtml(s: Snapshot | null, error: boolean): string {
   }
   const date = d?.date ?? op?.tradingDate ?? null;
   const lead = d?.trades.find(isCandidate);
+  const records = s.records.filter(r => (r.tradingDate ?? kstDay(Date.parse(r.updatedAt))) === date);
+  const positions: { name: string; selling: boolean; order: number | null; filled: number | null; held: number | null }[] = (d?.trades ?? []).map(t => {
+    const selling = t.sellOrderQty !== null;
+    return { name: t.name ?? t.symbol, selling, order: selling ? t.sellOrderQty : t.orderQty,
+      filled: selling ? t.sellQty : t.filledQty, held: t.heldAfter };
+  });
+  for (const r of records.filter(r => !d?.trades.some(t => t.symbol === r.symbol))) {
+    const selling = r.status.startsWith('sell_') || r.status === 'closed' || r.events.at(-1)?.text.includes('매도') === true;
+    positions.push({ name: r.name, selling, order: selling ? null : r.requestedQuantity,
+      filled: selling ? r.soldQuantity ?? null : r.filledQuantity, held: r.heldQuantity });
+  }
   const evs = eventsOf(s).filter((e) => !date || kstDay(Date.parse(e.at)) === date).slice(-3).reverse();
   return `<p class="lt-dateline"><span>대상 날짜</span> <strong>${date ? esc(mdw(date)) : DASH}</strong>${d ? ` ${resultTag(d.result)}` : ''}${d && !isLive(d, op) ? ' <small>그날 마감 기준</small>' : ''}</p>
+    ${positions.map(p => `<div><h3 class="lt-label">${esc(p.name)}</h3><dl class="lt-nums">
+      <div><dt>${p.selling ? '매도' : '매수'} 주문</dt><dd>${shares(p.order)}</dd></div>
+      <div><dt>${p.selling ? '매도' : '매수'} 체결</dt><dd>${shares(p.filled)}</dd></div>
+      <div><dt>보유 수량</dt><dd>${shares(p.held)}</dd></div></dl></div>`).join('')}
     ${heroesHtml(stockHeroes(d, op, s.records))}
     <dl class="lt-nums lt-nums-4">
       <div><dt>보유 수량</dt><dd>${esc(shares(d?.heldAfter))}</dd></div>

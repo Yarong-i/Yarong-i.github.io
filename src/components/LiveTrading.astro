@@ -1,47 +1,41 @@
 ---
-// Home summary of live trading, right under the picks (same grid, type and ruled lines as 오늘의 추천).
-// Left: model, current state, next action. Right: the target day in numbers and the latest event.
-// The date list (/live/) is for comparing days, the day page (/live/?date=) for orders and fills.
-import { homeSideHtml, homeBodyHtml, liveStatus, liveChecked, cumHtml } from '../utils/live-trading-view';
-import { getLiveTrading } from '../utils/live-trading-loader';
+import { homeSideHtml, homeBodyHtml, liveStatus, liveChecked, performancePair, costBreakdown } from '../utils/live-trading-view';
+import { getLiveTrading, type HomeHistory } from '../utils/live-trading-loader';
 import { liveTradingConfig } from '../data/live-trading-config';
 import '../styles/live-trading.css';
-const { snapshot, error } = await getLiveTrading();
+interface Props { history: HomeHistory; live: Awaited<ReturnType<typeof getLiveTrading>> }
+const { history, live: { snapshot, error } } = Astro.props;
 const status = error ? '기록 확인 불가' : liveStatus(snapshot, Date.now(), liveTradingConfig.staleMs);
-// The embedded (last durable) snapshot: the browser recomputes the state from it on load and while it ages.
-const embedded = snapshot ? JSON.stringify(snapshot) : undefined;
+const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 ---
-<section class="lt shell" id="live-trading" data-endpoint={liveTradingConfig.endpoint} data-snapshot-time={snapshot?.updatedAt} data-error={error ? 'true' : undefined} aria-labelledby="live-title">
-  <div class="lt-side lt-title">
+<section class="lt lt-home" id="live-trading" data-endpoint={liveTradingConfig.endpoint} data-snapshot-time={snapshot?.updatedAt} data-error={error ? 'true' : undefined} aria-labelledby="live-title">
+  <header class="lt-home-head">
     <h2 id="live-title">실전 운용</h2>
-    <a class="lt-index-link" href="/live/">날짜별 실전 기록 <span aria-hidden="true">→</span></a>
+    {history.replay && <div class="lt-modes" role="group" aria-label="운용 기록 선택" data-replay-modes hidden>
+      <button type="button" aria-pressed="true" data-mode="latest">최신 현황</button>
+      <button type="button" aria-pressed="false" data-mode="replay">{history.replay.date.slice(5).replace('-', '.')} 장중 다시보기</button>
+    </div>}
+  </header>
+  <div data-replay-controls hidden class="lt-controls">
+    <label>기록 시점 <select data-replay-step></select></label>
+    <button type="button" data-step-back>이전</button><button type="button" data-step-next>다음</button>
   </div>
-  <div class="lt-side lt-facts-col">
-    <div data-live-side set:html={homeSideHtml(snapshot, status)} />
-    <div data-live-cum set:html={cumHtml(null, 'loading')} />
-    <p class="lt-checked" data-live-checked>{liveChecked(snapshot)}</p>
+  <div class="lt-performance"><div><h3>누적 실전 성과</h3><small>매도분 매입원가 대비</small></div>
+    <div data-live-pair set:html={performancePair(history.total)} /><div data-replay-pair hidden></div>
   </div>
-  <div class="lt-body lt-summary" data-live-body set:html={homeBodyHtml(snapshot, error)} />
-  {embedded && <script is:inline type="application/json" data-live-embedded set:html={embedded.replace(/</g, '\\u003c')} />}
+  <div data-latest-panel>
+    <details class="lt-body lt-costs"><summary>누적 집계 기준과 비용</summary><div data-live-costs set:html={costBreakdown(history.total)} /></details>
+    <div class="lt-monitor"><div data-live-side set:html={homeSideHtml(snapshot, status)} />
+      <div class="lt-body" data-live-body set:html={homeBodyHtml(snapshot, error)} />
+      <p class="lt-checked" data-live-checked>{liveChecked(snapshot)}</p>
+    </div>
+  </div>
+  <div data-replay-panel class="lt-monitor lt-body" hidden></div>
+  <a class="lt-index-link" href="/live/">날짜별 실전 기록 →</a>
+  <script is:inline type="application/json" data-live-embedded set:html={json(snapshot)} />
+  <script is:inline type="application/json" data-live-history set:html={json(history)} />
 </section>
 <script>
   import { connectLiveTrading } from '../utils/live-trading-client';
   connectLiveTrading();
 </script>
-<style>
-  /* Wide: title and facts on the left, the day summary on the right. Phones: title, then the stock and its state
-     (before scrolling), then the facts. */
-  .lt { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 38rem); grid-template-areas: 'title body' 'facts body';
-    grid-template-rows: auto 1fr; gap: .6rem clamp(2rem, 4vw, 3.5rem); align-items: start; padding-block: 0 clamp(3rem, 7vw, 5rem); }
-  .lt-title { grid-area: title; padding-top: 1rem; border-top: 2px solid var(--text); }
-  .lt-facts-col { grid-area: facts; }
-  .lt-body { grid-area: body; }
-  .lt-side { display: grid; gap: .55rem; justify-items: start; align-content: start; }
-  .lt-side h2 { margin: 0; font: 800 clamp(1.8rem, 2.8vw, 2.4rem)/1.1 var(--d-font, var(--display)); letter-spacing: -.04em; }
-  .lt-side .lt-checked { margin: .2rem 0 0; color: var(--faint); font: 500 .78rem/1.5 var(--body); }
-  .lt-body { display: grid; gap: 1.1rem; padding-top: .9rem; border-top: 2px solid var(--text); min-width: 0; }
-  @media (max-width: 1100px) {
-    .lt { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'body' 'facts'; grid-template-rows: none; gap: 1rem; }
-    .lt-title { padding-top: 0; border-top: 0; }
-  }
-</style>

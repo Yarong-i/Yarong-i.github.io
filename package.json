@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "latest",
+    "@types/node": "22.20.7",
     "typescript": "latest"
   }
 }
