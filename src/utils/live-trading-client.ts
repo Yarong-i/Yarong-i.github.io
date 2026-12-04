@@ -1,11 +1,12 @@
 // Home summary: polls the public bucket's latest.json every 10 s (no rebuild needed). A failed or older read keeps
 // the last good snapshot and its time; the state line ages honestly (장 마감 / 갱신 지연 · 마지막 확인 HH:MM).
 import { snapshotSchema, indexSchema } from './live-trading';
-import { homeSideHtml, homeBodyHtml, liveStatus, liveChecked, performancePair, glanceStatus, costBreakdown } from './live-trading-view';
+import { homeModelPanel, liveStatus, performancePair, glanceStatus, costBreakdown } from './live-trading-view';
 import { liveTradingConfig as config, archiveUrls, indexUrls } from '../data/live-trading-config';
 import { cumulative, type CumDay } from './live-cumulative';
 import { historyDay, type Summary } from './live-home-history';
 import type { HomeHistory } from './live-trading-loader';
+import { liveModels } from './live-models';
 import { connectReplay } from './live-home-replay';
 import { newEventMarker } from './live-new-events';
 import type { z } from 'astro/zod';
@@ -15,9 +16,12 @@ export function connectLiveTrading() {
   const root = document.querySelector<HTMLElement>('#live-trading');
   if (!root || root.dataset.connected) return;
   root.dataset.connected = 'true';
-  const side = root.querySelector<HTMLElement>('[data-live-side]')!;
-  const body = root.querySelector<HTMLElement>('[data-live-body]')!;
-  const checked = root.querySelector<HTMLElement>('[data-live-checked]')!;
+  const panels = liveModels.map((model) => {
+    const panel = root.querySelector<HTMLElement>(`[data-home-model="${model.id}"]`)!;
+    return { model, side: panel.querySelector<HTMLElement>('[data-live-side]')!, body: panel.querySelector<HTMLElement>('[data-live-body]')!,
+      checked: panel.querySelector<HTMLElement>('[data-live-checked]')!, bodyHtml: '', sideHtml: '', markNew: newEventMarker() };
+  });
+  let receivedAt: string | undefined;
   const errored = root.dataset.error !== undefined;
   let current: Snapshot | null = null;
   try {
@@ -25,8 +29,6 @@ export function connectLiveTrading() {
     current = raw ? snapshotSchema.parse(JSON.parse(raw)) : null;
   } catch { current = null; }
   let failed = false;
-  // The first successful read primes it (everything loaded on opening the page counts as already seen).
-  const markNew = newEventMarker();
   const history = JSON.parse(root.querySelector('[data-live-history]')!.textContent!) as HomeHistory;
   connectReplay(root, history.replay);
   const pairs = [...document.querySelectorAll<HTMLElement>('[data-live-pair]')];
@@ -80,18 +82,21 @@ export function connectLiveTrading() {
     } catch { /* Keep dated, last confirmed amounts while a source is unavailable. */ }
     finally { loadingHistory = false; }
   }
-  const paintSide = () => {
-    if (errored && !current) return;
+  const paintPanels = () => {
     const status = liveStatus(current, Date.now(), config.staleMs, failed);
     if (glance) glance.textContent = glanceStatus(current, status);
-    side.innerHTML = homeSideHtml(current, status);
-    side.querySelector('.connection')?.setAttribute('role', 'status');
+    for (const panel of panels) {
+      const view = homeModelPanel(current, panel.model, Date.now(), config.staleMs, failed || (errored && !current), receivedAt);
+      if (panel.sideHtml !== view.side) { panel.side.innerHTML = view.side; panel.sideHtml = view.side; }
+      if (panel.bodyHtml !== view.body) { panel.body.innerHTML = view.body; panel.bodyHtml = view.body; panel.markNew(panel.body); }
+      if (panel.checked.textContent !== view.checked) panel.checked.textContent = view.checked;
+    }
   };
   void refreshCum();
-  paintSide();
+  paintPanels();
   const endpoint = root.dataset.endpoint;
   if (!endpoint) {
-    const tick = setInterval(paintSide, config.pollMs);  // the embedded snapshot only ages
+    const tick = setInterval(paintPanels, config.pollMs);  // the embedded snapshot only ages
     window.addEventListener('pagehide', () => clearInterval(tick));
     return;
   }
@@ -99,9 +104,9 @@ export function connectLiveTrading() {
   try {
     url = new URL(endpoint, location.origin);
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error();
-  } catch { side.querySelector('.connection')!.textContent = '연동 주소 설정 오류'; return; }
+  } catch { failed = true; paintPanels(); return; }
   let lastTime = Date.parse(root.dataset.snapshotTime ?? '') || 0;
-  let lastPayload = '', lastCumPayload = ''; let busy = false; let timer: ReturnType<typeof setTimeout>;
+  let lastCumPayload = ''; let busy = false; let timer: ReturnType<typeof setTimeout>;
   async function poll() {
     if (busy || document.hidden) return;
     busy = true; clearTimeout(timer);
@@ -112,13 +117,12 @@ export function connectLiveTrading() {
       const snapshot = snapshotSchema.parse(await response.json()); const stamp = Date.parse(snapshot.updatedAt);
       if (stamp < lastTime || stamp > Date.now() + 60_000) throw new Error('Invalid timestamp');
       const payload = JSON.stringify({ ...snapshot, updatedAt: '', brokerCheckedAt: '' });
-      if (payload !== lastPayload) { body.innerHTML = homeBodyHtml(snapshot, false); lastPayload = payload; markNew(body); }
       lastTime = stamp; failed = false; current = snapshot;
-      checked.textContent = liveChecked(snapshot, new Date().toISOString());
+      receivedAt = new Date().toISOString();
       void refreshCum(payload !== lastCumPayload); lastCumPayload = payload;
-    } catch { failed = true; void refreshCum(); } finally { clearTimeout(timeout); busy = false; paintSide(); if (!document.hidden) timer = setTimeout(poll, config.pollMs); }
+    } catch { failed = true; void refreshCum(); } finally { clearTimeout(timeout); busy = false; paintPanels(); if (!document.hidden) timer = setTimeout(poll, config.pollMs); }
   }
-  document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) { paintSide(); void poll(); } });
+  document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (!document.hidden) { paintPanels(); void poll(); } });
   window.addEventListener('pagehide', () => clearTimeout(timer));
   window.addEventListener('pageshow', () => { if (!document.hidden) void poll(); });
   void poll();

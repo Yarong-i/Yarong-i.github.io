@@ -3,25 +3,25 @@
 // that date's operating model (embedded at build); the trading part from the live archive. They are linked only by
 // date + operating model + ticker; without that evidence the page says 미연동. Live P&L is never the mock P&L.
 import type { z } from 'astro/zod';
-import { formatTime } from './live-trading';
+import { formatTime, labels } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { LiveResearchDay } from './live-research';
 import {
   dailyNetHtml, esc, tagText, tag, empty, won, shares, pnlHtml, pctHtml, kstDay, kstClock, isLive, sold, resultLabel, resultDetail,
   eventsOf, timelineHtml, tradeHtml, dayLink, stockHeroes,
 } from './live-trading-view';
+import { liveModels, modelArchive, modelDayRows, modelWaiting, positions, type LiveModel } from './live-models';
+import { modelSlug } from './model-slug';
 type Snapshot = z.infer<typeof snapshotSchema>;
 type Index = z.infer<typeof indexSchema>;
 type Day = z.infer<typeof daySummary>;
 type Trade = Day['trades'][number];
 type Row = Index['days'][number];
 
-export const LIVE_SLUG = 'm-claude-sonnet-5';
 const DASH = '—';
 const dow = (d: string) => '일월화수목금토'[new Date(`${d}T00:00:00Z`).getUTCDay()];
 export const longDate = (d: string) => `${d.slice(0, 4)}. ${+d.slice(5, 7)}. ${+d.slice(8, 10)}. (${dow(d)})`;
 const dot = (d: string) => `${d.slice(5, 7)}.${d.slice(8, 10)}`;
-const slugOf = (r?: LiveResearchDay) => r?.run?.slug ?? LIVE_SLUG;
 
 type RPick = NonNullable<LiveResearchDay['run']>['picks'][number];
 export type Link = { key: 'linked' | 'waiting' | 'missing' | 'mismatch' | 'none'; text: string; pick?: RPick };
@@ -56,82 +56,76 @@ function carryOrigin(s: Snapshot, t: Trade, date: string): string | null {
 /** Day return of the realized part: P&L ÷ cost of what was sold (proceeds − P&L), before costs. */
 const dayPct = (pnl: number, proceeds: number) => (proceeds && proceeds - pnl ? (pnl / (proceeds - pnl)) * 100 : null);
 
-function picksCell(r?: LiveResearchDay, max = 3) {
+function picksCell(r?: LiveResearchDay) {
   const run = r?.run;
-  if (!run) return `<span class="lp-state">${r && r.models > 0 ? '미연동 · 운영 모델 기록 없음' : '추천 반영 대기'}</span>`;
-  if (run.state.key === 'pending') return `<span class="lp-state">추천 반영 대기</span>`;
-  if (!run.picks.length) return `<span class="lp-state" data-status="${esc(run.state.key)}">${esc(run.state.label)}${run.state.note ? `<small> · ${esc(run.state.note)}</small>` : ''}</span>`;
-  return run.picks.slice(0, max).map((p) => `<span class="lp-pick">${esc(p.name)} <small>${esc(p.ticker)}</small> <b>${p.score !== null ? `${p.score}점` : '점수 없음'}</b></span>`).join('');
+  if (!run) return '<span class="lp-state">추천 기록 없음</span>';
+  if (!run.published || !run.picks.length) return `<span class="lp-state">${esc(run.state.label)}</span>`;
+  return run.picks.map((p) => `<span class="lp-pick">${esc(p.name)} <small>${esc(p.ticker)}</small> <b>${p.score !== null ? `${p.score}점` : '점수 없음'}</b></span>`).join('');
 }
 
 // ---------------------------------------------------------------- recent day (top)
-export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: boolean): string {
+function holdingsHtml(s: Snapshot | null, namedSymbol?: string | null) {
+  return positions(s).map((p) => `<span class="lp-position">${p.symbol !== namedSymbol ? `<b>${esc(p.name)}</b> · ` : ''}${esc(shares(p.qty))} 보유 · 보유 평단가 <strong>${esc(won(p.avg))}</strong></span>`).join('');
+}
+
+const modelLink = (date: string, model: LiveModel, event?: string) =>
+  `${dayLink(date, event)}&model=${encodeURIComponent(model.id)}`;
+
+function runFor(research: LiveResearchDay[], date: string, model: LiveModel) {
+  return research.find((r) => r.date === date && r.modelId === model.id);
+}
+
+export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: boolean, today = kstDay(Date.now()), archive: Snapshot | null = null): string {
   if (!ix) return `<div class="lp-today">${empty(failed ? '미연동 · 실전 기록을 읽지 못했습니다 · 다시 시도 중' : '실전 기록 확인 중')}</div>`;
-  const row = ix.days[0];
-  const planned = !row && ix.startDate ? ix.startDate : null;
-  const date = row?.date ?? planned;
-  const r = research.find((x) => x.date === date);
-  const op = ix.operators?.[0];
-  const link = row ? linkOf(r, row) : null;
-  // the pick the day's buy decision matches (by ticker); without a match, the run's first pick is shown as the day's recommendation only
-  const top = link?.key === 'linked' ? link.pick : r?.run?.picks.find((p) => p.ticker === (r.run!.top ?? '')) ?? r?.run?.picks[0];
-  const name = r?.run?.name ?? ix.model;
-  const sold = (row?.sellAmount ?? 0) > 0;
-  const head = date
-    ? `<p class="date"><time datetime="${esc(date)}"><span class="md">${esc(dot(date))}</span><span class="dow">${esc(dow(date))}</span></time><span class="yr">실전 거래일 · ${esc(date.slice(0, 4))}</span></p>`
-    : `<p class="date"><span class="md empty">기록 전</span></p>`;
-  const stock = row && link?.key === 'linked' && top
-    ? `<a href="${esc(dayLink(date!))}#${esc(slugOf(r))}"><span class="name">${esc(top.name)}</span><span class="ticker">${esc(top.ticker)}</span></a>`
-    : row?.name ? `<a href="${esc(dayLink(date!))}#${esc(slugOf(r))}"><span class="name">${esc(row.name)}</span><span class="ticker">${esc(row.symbol ?? '')}</span></a>`
-    : `<span class="lp-state">${planned || !r?.run ? esc(linkState(r, null).text || '추천 반영 대기') : esc(r.run.state.label)}</span>`;
-  const status = row ? `${tagText(resultLabel(row.result), row.result === 'in_progress')}${resultDetail(row.result, row.reason) ? `<small class="note">${esc(resultDetail(row.result, row.reason))}</small>` : ''}`
-    : `${tagText('예정')}<small class="note">첫 운영일</small>`;
-  const dayCell = row && sold ? `<span class="v">${pctHtml(dayPct(row.realizedPnl, row.sellAmount ?? 0))}</span><small class="note">${pnlHtml(row.realizedPnl)}</small>` : `<span class="v lp-flat">${DASH}</span><small class="note">${row ? '매도 전' : '예정'}</small>`;
-  const cumCell = op && op.returnPct !== null && op.returnPct !== undefined ? `<span class="v">${pctHtml(op.returnPct)}</span><small class="note">${pnlHtml(op.realizedPnl)}</small><small class="period">${esc(dot(op.since))}~${esc(dot(op.through))}</small>` : `<span class="v lp-flat">${DASH}</span><small class="note">매도 전</small>`;
+  const date = ix.days.map((d) => d.date).sort().at(-1) ?? ix.startDate;
+  const rows = date ? modelDayRows(ix, date) : new Map<string, Row>();
+  const body = liveModels.map((model) => {
+    const scoped = date ? modelArchive(archive, date, model.id) : null;
+    const row = scoped?.summary ?? rows.get(model.id);
+    const r = date ? runFor(research, date, model) : undefined;
+    const link = row ? linkOf(r, row) : null;
+    const pick = link?.pick;
+    const op = ix.operators?.find((value) => modelSlug(value.model) === model.id);
+    const status = row ? resultLabel(row.result) : scoped?.records.length === 1 ? labels[scoped.records[0]!.status] : scoped?.records.length ? '실전 기록 수신' : modelWaiting(model, date ?? today, today);
+    const name = pick?.name ?? row?.name;
+    const symbol = pick?.ticker ?? row?.symbol;
+    const detailDate = !row && !scoped && (!date || date < model.since) ? model.since : date;
+    const href = detailDate ? esc(modelLink(detailDate, model)) : '#records';
+    const sold = (row?.sellAmount ?? 0) > 0;
+    return `<tr><th scope="row" class="model"><a class="mname" href="${href}">${esc(model.name)}</a></th>
+      <td class="stock">${name ? `<a href="${href}"><span class="name">${esc(name)}</span><span class="ticker">${esc(symbol ?? '')}</span></a>` : DASH}
+      ${holdingsHtml(scoped, symbol)}</td>
+      <td class="num score">${pick?.score != null ? `${pick.score}<small>점</small>` : DASH}</td>
+      <td class="status">${tagText(status, row?.result === 'in_progress')}${row && resultDetail(row.result, row.reason) ? `<small class="note">${esc(resultDetail(row.result, row.reason))}</small>` : ''}</td>
+      <td class="num perf" data-label="당일 청산 수익률"><span class="v">${sold && row ? pctHtml(dayPct(row.realizedPnl, row.sellAmount!)) : DASH}</span>${sold && row ? `<small class="note">${pnlHtml(row.realizedPnl)}</small>` : ''}</td>
+      <td class="num perf" data-label="누적 매도분 원가 대비 수익률"><span class="v">${pctHtml(op?.returnPct)}</span>${op ? `<small class="note">${pnlHtml(op.realizedPnl)} · ${op.costBasis === 'gross' ? '비용 전' : op.costBasis === 'net' ? '비용 후' : '비용 기준 미확인'}</small><small class="period">${esc(dot(op.since))}~${esc(dot(op.through))}</small>` : ''}</td></tr>`;
+  }).join('');
   return `<div class="lp-today">
-    <div class="head"><p class="label"><span>최근 실전 운용</span> <span class="recent">${row ? '최근 기록' : '예정'}</span></p>${head}</div>
-    <p class="perf-label"><strong>실전 성과 · 매도 체결분 기준</strong><span>${ix.startDate ? `누적 시작 ${esc(dot(ix.startDate))}` : ''}</span><span>비용 반영 전 · 모의 성과 아님</span></p>
-    <table class="lp-table">
-      <caption class="sr-only">${date ? esc(date) : ''} 운영 모델의 추천과 실전 매매</caption>
-      <thead><tr><th scope="col">모델</th><th scope="col">추천 종목</th><th scope="col" class="num">점수</th><th scope="col">실제 매매</th><th scope="col" class="num">당일 청산 수익률</th><th scope="col" class="num">누적 매도분<br>원가 대비 수익률</th></tr></thead>
-      <tbody><tr>
-        <th scope="row" class="model"><span class="mname">${esc(name)}</span><span class="mmeta"><span class="role operating">운영</span>${r?.run?.publishedAt ? `<small>발표 ${esc(r.run.publishedAt)}</small>` : ''}</span></th>
-        <td class="stock">${stock}${link && link.key !== 'linked' && link.text ? `<small class="note">${esc(link.text)}</small>` : ''}</td>
-        <td class="num score">${top && link?.key === 'linked' && top.score !== null ? `${top.score}<small>점</small>` : `<span class="muted">${DASH}</span>`}</td>
-        <td class="status">${status}</td>
-        <td class="num perf" data-label="당일 청산 수익률">${dayCell}</td>
-        <td class="num perf" data-label="누적 매도분 원가 대비 수익률">${cumCell}</td>
-      </tr></tbody>
-    </table>
+    <div class="head"><p class="label">최근 실전 운용</p>${date ? `<p class="date"><time datetime="${esc(date)}"><span class="md">${esc(dot(date))}</span><span class="dow">${esc(dow(date))}</span></time><span class="yr">${esc(date.slice(0, 4))}</span></p>` : ''}</div>
+    <p class="perf-label"><strong>실전 성과 · 매도 체결분 기준</strong></p>
+    <table class="lp-table"><caption class="sr-only">모델별 실전 운용과 보유 평단가</caption>
+      <thead><tr><th scope="col">모델</th><th scope="col">추천 · 보유</th><th scope="col" class="num">점수</th><th scope="col">실제 매매</th><th scope="col" class="num">당일 청산 수익률</th><th scope="col" class="num">누적 매도분<br>원가 대비 수익률</th></tr></thead><tbody>${body}</tbody></table>
     <details class="basis"><summary>성과 기준 보기</summary><div class="basis-body">
       <p><strong>당일 청산 수익률</strong> 그날 매도 체결된 수량의 실현손익 ÷ 그 수량의 매입원가(평균단가 기준). 이월분을 판 날은 그 매도도 포함합니다. 그날 매도가 없으면 ‘—’입니다.</p>
       <p><strong>누적 매도분 원가 대비 수익률</strong> 실전 시작일부터의 실현손익 합 ÷ 지금까지 매도된 수량의 매입원가 합. 날짜별 수익률을 곱해 잇지 않습니다.</p>
-      <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 이 표는 수수료·제세금 차감 전이며 입출금은 수익으로 보지 않습니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
+      <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 당일 청산 수익률은 비용 전이며, 누적 수익률의 비용 기준은 모델별 집계에 표시합니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
     </div></details>
     <p class="links">${date ? `<a class="go" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a>` : ''}<a class="go quiet" href="#records">날짜별 기록 <span aria-hidden="true">→</span></a></p>
   </div>`;
 }
 
 // ---------------------------------------------------------------- 날짜별 기록
-export function recordsHtml(ix: Index | null, research: LiveResearchDay[], today: string, failed: boolean): { html: string; count: number } {
-  if (!ix) return { html: empty(failed ? '미연동 · 날짜별 기록을 읽지 못했습니다' : '날짜별 기록 확인 중'), count: 0 };
-  const planned = ix.startDate && ix.startDate >= today && !ix.days.some((d) => d.date === ix.startDate) ? ix.startDate : null;
-  const dayLi = (date: string, row: Row | null) => {
-    const r = research.find((x) => x.date === date);
-    const link = row ? linkOf(r, row) : null;
-    const name = r?.run?.name ?? ix.model;
-    const status = row ? `실전 ${resultLabel(row.result)}` : '예정';
-    const detail = row ? resultDetail(row.result, row.reason) : '첫 운영일';
-    const realized = row && (row.sellAmount ?? 0) > 0 ? ` · 비용 전 실현손익 ${pnlHtml(row.realizedPnl)}` : '';
-    return `<li><a class="day-date" href="${esc(dayLink(date))}">${esc(longDate(date))}</a>
-      <ul class="runs"><li><a href="${esc(dayLink(date))}#${esc(slugOf(r))}">
-        <span class="model">${esc(name)}</span>
-        <span class="picks">${picksCell(r)}${link && link.key !== 'linked' && link.text ? `<small class="lp-warn">${esc(link.text)}</small>` : ''}</span>
-        <span class="sessions"><span>장전 ${r?.run?.publishedAt ? esc(r.run.publishedAt) : DASH}</span><span class="lp-live" data-result="${row ? esc(row.result) : 'planned'}">${esc(status)}${realized}</span></span>
-      </a>${detail ? `<small class="lp-detail">${esc(detail)}</small>` : ''}</li></ul></li>`;
-  };
-  const items = [...(planned ? [dayLi(planned, null)] : []), ...ix.days.map((d) => dayLi(d.date, d))];
-  return { html: items.length ? `<ol class="days">${items.join('')}</ol>` : empty('아직 운영일이 없습니다'), count: ix.days.length };
+export function recordsHtml(ix: Index | null, research: LiveResearchDay[], failed: boolean): { html: string; count: number } {
+  if (!ix) return { html: empty(failed ? '날짜별 기록 연결 실패' : '날짜별 기록 확인 중'), count: 0 };
+  const dates = [...new Set(ix.days.map((d) => d.date))].sort().reverse();
+  const items = dates.map((date) => {
+    const lines = liveModels.map((model) => `<li><a href="${esc(modelLink(date, model))}">
+      <span class="model">${esc(model.short)}</span><span class="picks">${picksCell(runFor(research, date, model))}</span>
+    </a></li>`).join('');
+    return `<li><a class="day-date" href="${esc(dayLink(date))}"><time datetime="${esc(date)}">${esc(date.replaceAll('-', '. '))}. (${esc(dow(date))})</time></a>
+      <ul class="runs">${lines}</ul></li>`;
+  });
+  return { html: items.length ? `<ol class="days">${items.join('')}</ol>` : empty('아직 운영일이 없습니다'), count: dates.length };
 }
 
 // ---------------------------------------------------------------- date · model detail
@@ -175,20 +169,29 @@ function actionSteps(t: Trade | undefined, d: Day, s: Snapshot, live: boolean): 
 const stepsHtml = (steps: Step[], live: boolean) => `<ol class="lp-steps${live ? ' is-live' : ''}">${steps.map((s) =>
   `<li class="is-${s.state}"${s.state === 'current' ? ' aria-current="step"' : ''}><span class="lp-dot" aria-hidden="true"></span><b>${esc(s.label)}</b>${s.at ? ` <time datetime="${esc(s.at)}">${esc(kstClock(s.at))}</time>` : ''}<small>${esc(s.note)}</small>${s.state === 'failed' ? '<span class="sr-only"> (중단)</span>' : ''}</li>`).join('')}</ol>`;
 
-export function dayDetailHtml(date: string, s: Snapshot | null, research: LiveResearchDay[], focus: string | null,
-  nav: { prev?: string; next?: string; startDate?: string | null; today: string; failed: boolean }): string {
-  const r = research.find((x) => x.date === date);
+export function dayDetailHtml(date: string, archive: Snapshot | null, research: LiveResearchDay[], requestedEvent: string | null,
+  nav: { prev?: string; next?: string; today: string; failed: boolean; selected?: string | null }): string {
+  const scoped = liveModels.map((model) => ({ model, data: modelArchive(archive, date, model.id) }));
+  const matches = requestedEvent ? scoped.filter(({ data }) => eventsOf(data, date).some((e) => e.id === requestedEvent)) : [];
+  const selected = scoped.find(({ model }) => model.id === nav.selected);
+  const active = selected ?? (matches.length === 1 ? matches[0] : null) ?? scoped.find(({ data }) => data)
+    ?? scoped.find(({ model }) => model.since === date) ?? scoped[0]!;
+  const { model, data: s } = active;
+  const focus = selected || matches.length === 1 ? requestedEvent : null;
+  const r = runFor(research, date, model);
   const d = s?.summary ?? null, op = s?.operation;
   const live = !!d && isLive(d, op);
   const link = d ? linkOf(r, d) : null;
   const run = r?.run;
-  const slug = slugOf(r);
-  const scheduled = !s && !nav.failed && !!nav.startDate && date >= nav.startDate && date >= nav.today;
+  const slug = model.id;
+  const status = d ? resultLabel(d.result) : s?.records.length ? '실전 기록 수신' : nav.failed && nav.today >= model.since ? '연결 확인 중' : modelWaiting(model, date, nav.today);
+  const selector = `<nav class="lp-model-switch" aria-label="날짜별 운용 모델">${scoped.map(({ model: m }) =>
+    `<a href="${esc(modelLink(date, m, matches.length > 1 ? requestedEvent ?? undefined : undefined))}"${m.id === slug ? ' aria-current="page"' : ''}>${esc(m.name)}</a>`).join('')}</nav>`;
   const events = eventsOf(s, date);
   const f = focus ? events.find((e) => e.id === focus) : undefined;
   const meta = `<dl class="meta-grid">
-      <div><dt>운영 모델</dt><dd>${esc(run?.name ?? d?.model ?? 'Claude Sonnet 5')}${run ? ` <small>${esc(run.model)}</small>` : ''}</dd></div>
-      <div><dt>실전 상태</dt><dd>${d ? esc(resultLabel(d.result)) : scheduled ? '예정' : nav.failed ? '미연동' : '기록 없음'}</dd></div>
+      <div><dt>운영 모델</dt><dd>${esc(run?.name ?? model.name)}${run ? ` <small>${esc(run.model)}</small>` : ''}</dd></div>
+      <div><dt>실전 상태</dt><dd>${esc(status)}</dd></div>
       <div><dt>기준</dt><dd>${d ? (live && s ? `마지막 확인 ${esc(kstClock(s.updatedAt, 5))} KST` : '그날 마감 기준') : DASH}</dd></div>
       <div><dt>마지막 정상 확인</dt><dd>${s ? esc(formatTime(s.updatedAt)) : DASH}</dd></div>
       <div><dt>마지막 증권사 확인</dt><dd>${s?.brokerCheckedAt ? esc(formatTime(s.brokerCheckedAt)) : DASH}</dd></div>
@@ -219,29 +222,35 @@ export function dayDetailHtml(date: string, s: Snapshot | null, research: LiveRe
       <div><dt>남은 수량</dt><dd>${esc(shares(d.heldAfter))}</dd></div></dl>
       <p class="hint">청산 수익률은 그날 매도된 수량의 실현손익 ÷ 그 수량의 매입원가입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다.</p>
       <p class="hint">비용 ${d.costConfirmed ? `확정 · 수수료 ${esc(won(d.fee))} · 제세금 ${esc(won(d.tax))}` : '미확정 · 장후 보고 후 확정'}${d.reportAt ? ` · 장후 보고 ${esc(formatTime(d.reportAt))}` : ''}</p>`;
-    action = `<div class="lp-action"><h3>실전 행동</h3>
+    if (model.id !== 'm-claude-sonnet-5') {
+      action = `<div class="lp-action"><h3>실전 행동</h3>${holdingsHtml(s)}${d.trades.map((t) => tradeHtml(t, true)).join('')}${totals}</div>`;
+    } else action = `<div class="lp-action"><h3>실전 행동</h3>
       <p class="lp-actionhead">${esc(heroes[0]?.name ?? '')}${heroes[0]?.code ? ` <small>${esc(heroes[0].code)}</small>` : ''} ${tagText(heroes[0]?.stage ?? resultLabel(d.result), heroes[0]?.live)}</p>
       ${stepsHtml(actionSteps(cand, d, s!, live), live)}
+      ${holdingsHtml(s)}
       ${cand ? tradeHtml(cand) : `<p class="detail">미매수 · ${esc(resultDetail(d.result, d.reason) ?? '사유 미확인')}</p>`}
       ${carries.map((t) => {
         const bd = carryOrigin(s!, t, date);
-        const rb = bd ? research.find((x) => x.date === bd) : undefined;
+        const rb = bd ? runFor(research, bd, model) : undefined;
         const lk = bd ? linkState(rb, t.symbol) : null;
         const origin = !bd ? '최초 매수 추천: 미연동 · 최초 매수일을 하나로 특정할 수 없음'
-          : lk!.key === 'linked' ? `최초 매수 추천: <a href="${esc(dayLink(bd))}#${esc(slugOf(rb))}">${esc(longDate(bd))} ${esc(rb!.run!.name)} · ${esc(lk!.pick!.name)} ${esc(lk!.pick!.ticker)} · ${esc(rankText(lk!.pick!))}${lk!.pick!.score !== null ? ` ${lk!.pick!.score}점` : ''}</a>`
+          : lk!.key === 'linked' ? `최초 매수 추천: <a href="${esc(modelLink(bd, model))}">${esc(longDate(bd))} ${esc(rb!.run!.name)} · ${esc(lk!.pick!.name)} ${esc(lk!.pick!.ticker)} · ${esc(rankText(lk!.pick!))}${lk!.pick!.score !== null ? ` ${lk!.pick!.score}점` : ''}</a>`
           : `최초 매수 ${esc(longDate(bd))} · ${esc(lk!.text)}`;
         return `<h3 class="lp-carry">이월 보유 · 매도 우선 — ${esc(t.name ?? t.symbol)} <small>${esc(t.symbol)}</small></h3><p class="lp-origin">${origin}</p>${tradeHtml(t)}`;
       }).join('')}
       ${totals}</div>`;
   }
-  const history = `<div class="lp-history"><h3>주문·체결 이력 <small>KST</small></h3>${events.length ? timelineHtml(events, { focus, linkDate: date }) : empty(scheduled ? '예정일 · 아직 기록 없음' : '이날 기록된 사건이 없습니다')}</div>`;
+  const history = `<div class="lp-history"><h3>주문·체결 이력 <small>KST</small></h3>${events.length ? timelineHtml(events, { focus, linkDate: date, model: model.id }) : empty('이날 기록된 사건이 없습니다')}</div>`;
   const section = `<section id="${esc(slug)}" class="model">
-      <header class="model-head"><h2>${esc(run?.name ?? d?.model ?? 'Claude Sonnet 5')}<span class="role">운영</span></h2>
-        <p class="sessions"><span>장전 ${run ? `${esc(run.state.label)}${run.publishedAt ? ` · ${esc(run.publishedAt)}` : ''}` : esc(linkState(r, null).text)}</span><span>실전 ${d ? esc(resultLabel(d.result)) : scheduled ? '예정' : nav.failed ? '미연동' : '기록 없음'}</span></p></header>
+      <header class="model-head"><h2>${esc(run?.name ?? model.name)}<span class="role">${s || date >= model.since ? '운용 모델' : '연구 추천'}</span></h2>
+        <p class="sessions"><span>장전 ${run ? `${esc(run.state.label)}${run.publishedAt ? ` · ${esc(run.publishedAt)}` : ''}` : esc(linkState(r, null).text)}</span><span>실전 ${esc(status)}</span></p></header>
       ${run ? `<p class="model-id">모델 ${esc(run.model)} · 추천 출처 주식 연구 · 실전 기록 출처 실전 운용 장부</p>` : ''}
       ${linkNote}${picks}${action}${s ? history : ''}
     </section>`;
-  const noFile = !s ? `<p class="closed"><strong>${scheduled ? '예정일' : nav.failed ? '미연동' : '기록 없음'}</strong>${scheduled ? '예정된 운영일입니다. 주문·체결이 기록되면 자동으로 표시합니다.' : nav.failed ? '실전 기록을 읽지 못했습니다. 10초마다 다시 확인합니다.' : '이 날짜의 실전 기록이 없습니다.'}</p>` : '';
-  const pager = `<nav class="pager" aria-label="실전 기록 날짜 이동">${nav.prev ? `<a class="btn btn-ghost" href="${esc(dayLink(nav.prev))}">← ${esc(longDate(nav.prev))}</a>` : '<span></span>'}${nav.next ? `<a class="btn btn-ghost" href="${esc(dayLink(nav.next))}">${esc(longDate(nav.next))} →</a>` : ''}</nav>`;
-  return meta + banner + noFile + (s || run ? section : '') + pager;
+  const pending = s && !d ? holdingsHtml(s) + s.records.map((record) =>
+    `<p class="detail">${esc(record.name)} · ${tag(record.status)} · 주문 ${esc(shares(record.requestedQuantity))} · 체결 ${esc(shares(record.filledQuantity))} · 보유 ${esc(shares(record.heldQuantity))}</p>`).join('') : '';
+  const missing = !d ? `<p class="closed"><strong>${esc(status)}</strong>${s ? '모델별 일일 집계 대기' : nav.failed ? '공개 기록에 다시 연결하고 있습니다.' : '이 날짜에 공개된 모델별 주문·체결 기록이 없습니다.'}</p>` : '';
+  const ambiguous = !selected && matches.length > 1 ? '<p class="lp-warn">같은 번호의 사건이 있습니다. 위에서 모델을 선택해 주세요.</p>' : '';
+  const pager = `<nav class="pager" aria-label="실전 기록 날짜 이동">${nav.prev ? `<a class="btn btn-ghost" href="${esc(modelLink(nav.prev, model))}">← ${esc(longDate(nav.prev))}</a>` : '<span></span>'}${nav.next ? `<a class="btn btn-ghost" href="${esc(modelLink(nav.next, model))}">${esc(longDate(nav.next))} →</a>` : ''}</nav>`;
+  return selector + ambiguous + (s ? meta : '') + banner + missing + pending + (s || run ? section : '') + pager;
 }

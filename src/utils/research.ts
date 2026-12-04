@@ -81,7 +81,7 @@ export const EXPOSURES = [
 /** "11.27" from "2026-11-27" or a Date. */
 export const monthDay = (d?: string | Date) => (d ? (typeof d === 'string' ? d : d.toISOString().slice(0, 10)).slice(5, 10).replace('-', '.') : undefined);
 
-export const modelSlug = (model: string) => `m-${model.toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-|-$/g, '')}`;
+export { modelSlug } from './model-slug';
 
 /** Regular-session open→close change of the stock, only from a confirmed open and close. */
 export function openToClose(result?: PriceResult): number | undefined {

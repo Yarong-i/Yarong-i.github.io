@@ -1,11 +1,14 @@
 ---
-import { homeSideHtml, homeBodyHtml, liveStatus, liveChecked, performancePair, costBreakdown } from '../utils/live-trading-view';
+import { homeModelPanel, performancePair, costBreakdown } from '../utils/live-trading-view';
 import { getLiveTrading, type HomeHistory } from '../utils/live-trading-loader';
+import { liveModels } from '../utils/live-models';
 import { liveTradingConfig } from '../data/live-trading-config';
 import '../styles/live-trading.css';
 interface Props { history: HomeHistory; live: Awaited<ReturnType<typeof getLiveTrading>> }
 const { history, live: { snapshot, error } } = Astro.props;
-const status = error ? '기록 확인 불가' : liveStatus(snapshot, Date.now(), liveTradingConfig.staleMs);
+const models = liveModels.map(model => ({
+  model, view: homeModelPanel(snapshot, model, Date.now(), liveTradingConfig.staleMs, error),
+}));
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 ---
 <section class="lt lt-home" id="live-trading" data-endpoint={liveTradingConfig.endpoint} data-snapshot-time={snapshot?.updatedAt} data-error={error ? 'true' : undefined} aria-labelledby="live-title">
@@ -25,21 +28,13 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   </div>
   <div data-latest-panel>
     <details class="lt-body lt-costs"><summary>누적 집계 기준과 비용</summary><div data-live-costs set:html={costBreakdown(history.total)} /></details>
-    <div class="lt-monitor"><div data-live-side set:html={homeSideHtml(snapshot, status)} />
-      <div class="lt-body" data-live-body set:html={homeBodyHtml(snapshot, error)} />
-      <p class="lt-checked" data-live-checked>{liveChecked(snapshot)}</p>
-    </div>
-    <section class="lt-monitor lt-fable" aria-label="Fable 실전 운용">
-      <dl class="lt-side-facts">
-        <div><dt>운영 모델</dt><dd>Claude Fable 5.2</dd></div>
-        <div><dt>현재 상태</dt><dd>12/7 운용 예정</dd></div>
-      </dl>
-      <dl class="lt-fable-fields">
-        {['추천 종목', '매수 주문', '체결 수량', '보유 수량', '평균 매수가', '실현손익'].map(label => (
-          <div><dt>{label}</dt><dd>—</dd></div>
-        ))}
-      </dl>
-    </section>
+    {models.map(({ model, view }) => (
+      <section class="lt-monitor" data-home-model={model.id} aria-label={`${model.short} 실전 운용`}>
+        <div data-live-side set:html={view.side} />
+        <div class="lt-body" data-live-body set:html={view.body} />
+        <p class="lt-checked" data-live-checked>{view.checked}</p>
+      </section>
+    ))}
   </div>
   <div data-replay-panel class="lt-monitor lt-body" hidden></div>
   <a class="lt-index-link" href="/live/">날짜별 실전 기록 →</a>
@@ -50,9 +45,3 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   import { connectLiveTrading } from '../utils/live-trading-client';
   connectLiveTrading();
 </script>
-<style>
-  .lt-fable { margin-top: 1rem; }
-  .lt-fable-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem; margin: 1rem 0 0; }
-  .lt-fable-fields dt { color: var(--faint); font-size: .8rem; }
-  .lt-fable-fields dd { margin: .25rem 0 0; }
-</style>

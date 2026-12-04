@@ -181,3 +181,5 @@
 .lt-pair .lt-down { color: #90b9ff; }
 .lt-costs { padding: 0 0 .7rem; }
 .lt-costs summary { color: var(--muted); cursor: pointer; padding-block: .35rem; }
+
+.lt-home [data-home-model] + [data-home-model] { margin-top: 1rem; }

@@ -17,20 +17,21 @@ const research = await liveResearchDays();
       <div class="top">
         <section class="lt-body" aria-label="가장 최근 실전 거래일" data-live-top><p class="lt-empty">실전 기록 확인 중</p></section>
         <div class="howto">
-          <h2>추천과 실제 매매를 함께 봅니다</h2>
+          <h2>Sonnet 운용 방식</h2>
           <ol>
-            <li><b>장전</b> 운영 모델의 최종 1순위 추천으로 매매합니다. 추천 종목·점수·선정 이유는 주식 연구 기록과 같습니다.</li>
+            <li><b>장전</b> Sonnet의 최종 1순위 추천으로 매매합니다. 추천 종목·점수·선정 이유는 주식 연구 기록과 같습니다.</li>
             <li><b>매수</b> 개장 5분 전 시가 단일가 지정가 주문을 냅니다. 접수와 체결은 따로 기록하고, 남은 수량은 개장 5분 뒤 취소합니다.</li>
             <li><b>보유</b> −1.5%·+3%는 관찰만 하며 익절·손절 주문을 내지 않습니다.</li>
             <li><b>청산</b> 마감 5분 전 종가 단일가로 매도합니다. 팔리지 않은 수량은 다음 거래일로 이월합니다.</li>
           </ol>
-          <p class="note">목록 수익률은 비용 전입니다. 날짜를 누르면 수수료·제세금을 뺀 당일 실현 순손익을 확인할 수 있습니다. 주식 연구의 모의 성과가 아닙니다. 기록이 없는 값은 0으로 채우지 않습니다.</p>
+          <p class="note">당일 청산 수익률은 비용 전입니다. 날짜를 누르면 수수료·제세금을 뺀 당일 실현 순손익을 확인할 수 있습니다. 주식 연구의 모의 성과가 아닙니다. 기록이 없는 값은 0으로 채우지 않습니다.</p>
           <p class="lp-state-line"><span class="connection" data-page-state role="status">불러오는 중</span></p>
           <p class="lt-checked" data-page-checked></p>
         </div>
       </div>
       <section id="records" class="block" aria-labelledby="records-h">
         <div class="section-head"><h2 id="records-h">날짜별 기록</h2><span class="meta" data-records-count></span></div>
+        <p class="record-key">장전 추천 종목 · 종목코드 · 점수</p>
         <div class="lt-body" data-live-records><p class="lt-empty">날짜별 기록 확인 중</p></div>
       </section>
     </div>

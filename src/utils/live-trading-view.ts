@@ -2,6 +2,7 @@
 // Home = summary, /live/ = date list, /live/?date= = one day. Home, list and day all read the exporter's day summary.
 // Every value is escaped. A confirmed 0 is a number; something with no record is '—' (never a made-up 0원 or "거래 없음").
 // Gains are red and losses blue, as in the picks table; 0 and unknown stay neutral.
+import { modelArchive, modelWaiting, positions, type LiveModel } from './live-models';
 import { labels, formatTime, dayResults } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { z } from 'astro/zod';
@@ -65,17 +66,20 @@ export function costBreakdown(c: import('./live-cumulative').Cum) {
  * 0 shares at the close alone is not enough.
  */
 export const dayCostsSeparable = (d: Day) => d.heldAfter === 0 && d.trades.every((t) => !t.carry && !(t.heldBefore ?? 0));
-export function dailyNetHtml(d: Day | null | undefined) {
-  const sale = !!d && d.sellAmount > 0;
+export function dailyNetValueHtml(d: Day | null | undefined, includeReturn = true) {
+  if (!d) return '<span class="lt-flat">집계 대기</span>';
+  const sale = d.sellAmount > 0;
   const arrived = sale && d.costConfirmed && d.fee !== null && d.tax !== null;
   const separable = arrived && dayCostsSeparable(d!);
   const net = separable ? d!.realizedPnl - d!.fee! - d!.tax! : null;
   const cost = sale ? d!.sellAmount - d!.realizedPnl : 0;
-  const value = !sale ? `${pnlHtml(null)} <small>매도 전</small>`
+  return !sale ? `${pnlHtml(null)} <small>매도 전</small>`
     : !arrived ? '<span class="lt-flat">비용 확인 중</span>'
     : !separable ? '<span class="lt-flat">매도분 비용 구분 불가</span>'
-    : `${pnlHtml(net)} <small>${cost > 0 ? pctHtml(net! / cost * 100) : DASH}</small>`;
-  return `<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>${value}</dd></div>`;
+    : pnlHtml(net) + (includeReturn ? ` <small>${cost > 0 ? pctHtml(net! / cost * 100) : DASH}</small>` : '');
+}
+export function dailyNetHtml(d: Day | null | undefined) {
+  return `<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>${dailyNetValueHtml(d)}</dd></div>`;
 }
 export const kstDay = (ms: number) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 export const kstClock = (iso: string, len = 8) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(11, 11 + len);
@@ -258,12 +262,13 @@ export function eventsOf(s: Snapshot | null, date?: string): Ev[] {
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 /** Dots on a line. data-ev lets the page mark an event as new only when it appears after the first load. */
-export function timelineHtml(evs: Ev[], opts: { focus?: string | null; linkDate?: string; clockLen?: number } = {}) {
+export function timelineHtml(evs: Ev[], opts: { focus?: string | null; linkDate?: string; model?: string; clockLen?: number } = {}) {
   return `<ol class="lt-timeline">${evs.map((e) => {
     const focus = !!e.id && e.id === opts.focus;
     const clock = opts.clockLen ? `${md(kstDay(Date.parse(e.at)))} ${kstClock(e.at, opts.clockLen)}` : kstClock(e.at);
     const when = `<time datetime="${esc(e.at)}">${esc(clock)}</time>`;
-    const link = e.id ? `<a class="lt-at" href="${esc(dayLink(opts.linkDate ?? kstDay(Date.parse(e.at)), e.id))}">${when}</a>` : when;
+    const href = dayLink(opts.linkDate ?? kstDay(Date.parse(e.at)), e.id ?? undefined) + (opts.model ? `&model=${encodeURIComponent(opts.model)}` : '');
+    const link = e.id ? `<a class="lt-at" href="${esc(href)}">${when}</a>` : when;
     const mark = isObservation(e) ? tagText('관찰 · 주문 아님') : e.status ? tag(e.status) : '';
     return `<li${e.id ? ` data-ev="${esc(e.id)}"` : ''}${focus ? ' class="lt-focus" aria-current="true" id="focus"' : ''}${isObservation(e) ? ' data-kind="obs"' : ''}>
       <span class="lt-tl-dot" aria-hidden="true"></span><p class="lt-tl-head">${link} ${mark}</p>
@@ -298,63 +303,81 @@ export function nextAction(s: Snapshot | null): string {
 }
 
 // ---------------------------------------------------------------- home (summary)
-/** Left column: data state always; model and next action once trading has started (before that they sit in the 첫 운영 대기 group). */
-export function homeSideHtml(s: Snapshot | null, statusText: string): string {
-  const before = s?.operation?.phase === 'before_start';
-  return `<dl class="lt-side-facts">
-    ${before ? '' : `<div><dt>운영 모델</dt><dd>${esc(s?.operation?.model ?? DASH)}</dd></div>`}
-    <div><dt>현재 상태</dt><dd><span class="connection">${esc(statusText)}</span></dd></div>
-    ${before ? '' : `<div><dt>다음 행동</dt><dd>${esc(nextAction(s))}</dd></div>`}
-  </dl>`;
-}
-
-export function homeBodyHtml(s: Snapshot | null, error: boolean): string {
-  if (!s) return empty(error ? '기록 확인 불가 · 미연동' : '미연동 · 실제 기록 연결 전');
-  const op = s.operation;
-  const d = op && s.day?.date !== op.tradingDate ? null : s.day ?? null;
-  if (op?.phase === 'before_start' && !d) {
-    // Before the first day: one group around "첫 운영 대기"; empty performance stays small, nothing invented.
-    return `<div class="lt-wait">
-      <p class="lt-stage">${tagText('실전 시작 전')}</p>
-      <p class="lt-stock-name"><strong>첫 운영 대기</strong></p>
-      <dl class="lt-wait-facts">
-        <div><dt>운영 모델</dt><dd>${esc(op.model)}</dd></div>
-        <div><dt>시작 예정일</dt><dd>${op.startDate ? esc(mdw(op.startDate)) : DASH}</dd></div>
-        <div><dt>다음 행동</dt><dd>${esc(nextAction(s))}</dd></div>
-      </dl>
-      ${flowHtml(flowOf(null, op, undefined))}
-      <p class="lt-mini">실제 주문 ${esc(op.realOrders)}건 · 보유 0주 · 매수 0원 · 실현손익 ${DASH} · 청산 수익률 ${DASH}</p>
-    </div>
-    ${op.startDate ? `<p class="lt-go"><a class="lt-day-link" href="${esc(dayLink(op.startDate))}">${esc(md(op.startDate))} 실전 상세 <span aria-hidden="true">→</span></a></p>` : ''}`;
-  }
-  const date = d?.date ?? op?.tradingDate ?? null;
+// Resolve the owner before rendering. The latest export may include records from earlier days.
+export function homeModelPanel(source: Snapshot | null, model: LiveModel, now: number, staleMs: number, failed = false, receivedAt?: string) {
+  const today = kstDay(now);
+  const sourceDate = source?.date ?? source?.operation?.tradingDate ?? source?.day?.date
+    ?? source?.modelSummaries?.map((x) => x.date).sort().at(-1) ?? (source ? kstDay(Date.parse(source.updatedAt)) : today);
+  const dayRecords = source?.records.filter((r) => r.tradingDate === sourceDate || kstDay(Date.parse(r.updatedAt)) === sourceDate && (!r.tradingDate || (r.heldQuantity ?? 0) > 0)
+    || r.events.some((e) => kstDay(Date.parse(e.at)) === sourceDate)) ?? [];
+  const s = modelArchive(source ? { ...source, records: dayRecords } : null, sourceDate, model.id);
+  const d = s?.summary ?? null;
+  const op = s?.operation;
+  const scheduled = !s && today < model.since;
+  const date = scheduled ? model.since : s ? sourceDate : today;
+  const status = s ? liveStatus(s, now, staleMs, failed) : scheduled ? modelWaiting(model, date, today) : failed ? '연결 확인 중' : '실전 기록 대기';
+  const next = model.short === 'Sonnet' && s ? nextAction({ ...s, day: d }) : op?.nextAction ?? DASH;
+  const side = `<dl class="lt-side-facts">
+    <div><dt>운영 모델</dt><dd>${esc(model.name)}</dd></div>
+    <div><dt>현재 상태</dt><dd><span class="connection" role="status">${esc(status)}</span></dd></div>
+    <div><dt>다음 행동</dt><dd>${esc(next)}</dd></div></dl>`;
   const lead = d?.trades.find(isCandidate);
-  const records = s.records.filter(r => (r.tradingDate ?? kstDay(Date.parse(r.updatedAt))) === date);
-  const positions: { name: string; selling: boolean; order: number | null; filled: number | null; held: number | null }[] = (d?.trades ?? []).map(t => {
+  const records = s?.records ?? [];
+  const orders: { name: string; selling: boolean; order: number | null; filled: number | null; held: number | null }[] = (d?.trades ?? []).map((t) => {
     const selling = t.sellOrderQty !== null;
     return { name: t.name ?? t.symbol, selling, order: selling ? t.sellOrderQty : t.orderQty,
       filled: selling ? t.sellQty : t.filledQty, held: t.heldAfter };
   });
-  for (const r of records.filter(r => !d?.trades.some(t => t.symbol === r.symbol))) {
+  for (const r of records.filter((r) => !d?.trades.some((t) => t.symbol === r.symbol))) {
     const selling = r.status.startsWith('sell_') || r.status === 'closed' || r.events.at(-1)?.text.includes('매도') === true;
-    positions.push({ name: r.name, selling, order: selling ? null : r.requestedQuantity,
+    orders.push({ name: r.name, selling, order: selling ? null : r.requestedQuantity,
       filled: selling ? r.soldQuantity ?? null : r.filledQuantity, held: r.heldQuantity });
   }
-  const evs = eventsOf(s).filter((e) => !date || kstDay(Date.parse(e.at)) === date).slice(-3).reverse();
-  return `<p class="lt-dateline"><span>대상 날짜</span> <strong>${date ? esc(mdw(date)) : DASH}</strong>${d ? ` ${resultTag(d.result)}` : ''}${d && !isLive(d, op) ? ' <small>그날 마감 기준</small>' : ''}</p>
-    ${positions.map(p => `<div><h3 class="lt-label">${esc(p.name)}</h3><dl class="lt-nums">
+  if (!orders.length) orders.push({ name: d?.pick?.name ?? '추천 종목', selling: false, order: null, filled: null, held: null });
+  const evs = eventsOf(s, date).filter((e) => kstDay(Date.parse(e.at)) === date).slice(-3).reverse();
+  const lots = positions(s);
+  const avg = lots.length ? lots.map((p) => `${lots.length > 1 ? esc(p.name) + ' ' : ''}${esc(won(p.avg))}`).join('<br>') : esc(won(lead?.avgBuyPrice));
+  const held = d?.heldAfter ?? (records.length && records.every((r) => r.heldQuantity !== null) ? records.reduce((n, r) => n + r.heldQuantity!, 0) : null);
+  const heroes = d && model.short === 'Sonnet' ? stockHeroes(d, op, records) : ledgerHeroes(d, records, op);
+  const href = dayLink(date) + '&model=' + encodeURIComponent(model.id);
+  const body = `<p class="lt-dateline"><span>대상 날짜</span> <strong>${esc(mdw(date))}</strong> ${d ? resultTag(d.result) : tagText(scheduled ? '예정' : s ? '기록 수신' : '대기')}
+    ${d && d.reportAt && !isLive(d, op) ? '<small>그날 마감 기준</small>' : ''}</p>
+    ${orders.map(p => `<div><h3 class="lt-label">${esc(p.name)}</h3><dl class="lt-nums">
       <div><dt>${p.selling ? '매도' : '매수'} 주문</dt><dd>${shares(p.order)}</dd></div>
       <div><dt>${p.selling ? '매도' : '매수'} 체결</dt><dd>${shares(p.filled)}</dd></div>
       <div><dt>보유 수량</dt><dd>${shares(p.held)}</dd></div></dl></div>`).join('')}
-    ${heroesHtml(stockHeroes(d, op, s.records))}
+    ${heroesHtml(heroes)}
     <dl class="lt-nums lt-nums-4">
-      <div><dt>보유 수량</dt><dd>${esc(shares(d?.heldAfter))}</dd></div>
-      ${dailyNetHtml(d)}
-      <div><dt>평균 매수가</dt><dd>${esc(won(lead?.avgBuyPrice ?? null))}</dd></div>
-      <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(d?.trades.find((t) => t.returnPct !== null)?.returnPct ?? null)}</dd></div>
+      <div><dt>보유 수량</dt><dd>${esc(shares(held))}</dd></div>
+      ${d || s ? dailyNetHtml(d) : '<div><dt>당일 실현 순손익 <small>비용 후</small></dt><dd>—</dd></div>'}
+      <div><dt>평균 매수가</dt><dd>${avg}</dd></div>
+      <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(d?.trades.find((t) => t.returnPct !== null)?.returnPct)}</dd></div>
     </dl>
-    <div class="lt-recent"><span class="lt-target-label">최근 이벤트</span>${evs.length ? timelineHtml(evs) : `<p>${DASH}</p>`}</div>
-    ${date ? `<p class="lt-go"><a class="lt-day-link" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a></p>` : ''}`;
+    <div class="lt-recent"><span class="lt-target-label">최근 이벤트</span>${evs.length ? timelineHtml(evs, { model: model.id }) : `<p>${DASH}</p>`}</div>
+    <p class="lt-go"><a class="lt-day-link" href="${esc(href)}">이날 실전 상세 <span aria-hidden="true">→</span></a></p>`;
+  return { side, body, checked: liveChecked(s, s ? receivedAt : undefined) };
+}
+
+// Fable's schedule is supplied by its publisher. Quantities and stages can be shown before a daily summary arrives.
+function ledgerHeroes(day: Day | null, records: Snapshot['records'], op?: Op): Hero[] {
+  const symbols = new Set([...(day?.trades ?? []).map((t) => t.symbol), ...records.map((r) => r.symbol), ...(day?.pick ? [day.pick.symbol] : [])]);
+  if (!symbols.size) return [{ name: day ? resultLabel(day.result) : '첫 추천 대기', stage: '추천 종목', code: null,
+    state: day?.reason ?? DASH, amountLabel: '체결금액', amount: null, pnl: null, pnlKnown: false, live: false, flow: flowOf(null, null, undefined) }];
+  return [...symbols].map((code) => {
+    const trade = day?.trades.find((t) => t.symbol === code);
+    const record = records.filter((r) => r.symbol === code).sort((a,b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+    const held = trade?.heldAfter ?? record?.heldQuantity;
+    const stage = record ? labels[record.status] : trade?.sellQty && held === 0 ? '매도 체결' : held ? '보유 중' : day ? resultLabel(day.result) : '추천 확인';
+    const flow = flowOf(day, op, trade, trade?.carry);
+    if (trade?.carry && !trade.sellOrderQty) flow.steps[3]!.note = '이월 보유';
+    if (!day && record) {
+      const step = record.status.startsWith('sell_') || record.status === 'closed' ? 3 : (record.filledQuantity ?? 0) > 0 ? 2 : record.status !== 'planned' ? 1 : 0;
+      flow.steps[step] = { label: STEPS[step]!, state: record.status === 'closed' ? 'done' : 'current', note: stage };
+    }
+    return { code, name: record?.name ?? trade?.name ?? day?.pick?.name ?? code, stage,
+      state: held != null ? `보유 ${shares(held)}` : DASH, amountLabel: '체결금액', amount: trade?.buyAmount ?? record?.filledAmount ?? null,
+      pnl: trade?.realizedPnl ?? record?.realizedPnl ?? null, pnlKnown: sold(trade) || (record?.soldQuantity ?? 0) > 0, live: isLive(day, op), flow };
+  });
 }
 
 // ---------------------------------------------------------------- /live/ (date list, newest first)
@@ -398,21 +421,21 @@ function cancelText(t: Trade) {
     default: return t.orderQty === null ? DASH : rest && t.orderState !== 'done' ? `잔량 ${shares(rest)} 대기` : '없음';
   }
 }
-function sellText(t: Trade) {
-  if (t.sellOrderQty === null) return t.heldAfter ? '아직 없음 · −1.5%·+3%는 관찰만' : DASH;
+function sellText(t: Trade, generic: boolean) {
+  if (t.sellOrderQty === null) return t.heldAfter && generic ? '아직 없음' : t.heldAfter ? '아직 없음 · −1.5%·+3%는 관찰만' : DASH;
   const c = t.sellCancelState === 'confirmed' ? ` · 잔량 ${shares(t.sellCancelledQty)} 취소 확인` : t.sellCancelState === 'requested' ? ' · 잔량 취소 요청 중' : '';
   return `${shares(t.sellQty)} / 주문 ${shares(t.sellOrderQty)} · 평균 매도가 ${won(t.avgSellPrice)} · ${won(t.sellAmount)}${c}`;
 }
-export function tradeHtml(t: Trade) {
-  return `<section class="lt-trade"><h4>${esc(t.name ?? t.symbol)} <small>${esc(t.symbol)}${t.carry ? ' · 이월 보유 · 매도 우선' : ''}</small>${t.orderState && t.orderState in labels ? ` ${tag(t.orderState as Status)}` : ''}</h4>
+export function tradeHtml(t: Trade, generic = false) {
+  return `<section class="lt-trade"><h4>${esc(t.name ?? t.symbol)} <small>${esc(t.symbol)}${t.carry ? (generic ? ' · 이월 보유' : ' · 이월 보유 · 매도 우선') : ''}</small>${t.orderState && t.orderState in labels ? ` ${tag(t.orderState as Status)}` : ''}</h4>
     <dl class="lt-kv">
       ${t.carry ? `<div><dt>전일 이월</dt><dd>${esc(shares(t.heldBefore ?? null))}</dd></div>` : `<div><dt>주문 수량</dt><dd>${esc(shares(t.orderQty))}</dd></div>
       <div><dt>체결 수량</dt><dd>${esc(shares(t.filledQty))}</dd></div>
       <div><dt>평균 매수가</dt><dd>${esc(won(t.avgBuyPrice))}</dd></div>
       <div><dt>매수 금액</dt><dd>${esc(won(t.buyAmount))}</dd></div>
       <div><dt>취소 결과</dt><dd>${esc(cancelText(t))}</dd></div>`}
-      <div><dt>${t.carry ? '이월분 매도' : '종가 매도'}</dt><dd>${esc(sellText(t))}</dd></div>
-      <div><dt>이월 잔량</dt><dd>${esc(shares(t.heldAfter))}</dd></div>
+      <div><dt>${t.carry ? '이월분 매도' : generic ? '매도' : '종가 매도'}</dt><dd>${esc(sellText(t, generic))}</dd></div>
+      <div><dt>${generic ? '보유 수량' : '이월 잔량'}</dt><dd>${esc(shares(t.heldAfter))}</dd></div>
       <div><dt>실현손익 <small>비용 전</small></dt><dd>${pnlHtml(t.realizedPnl, sold(t))}</dd></div>
       <div><dt>청산 수익률 <small>비용 전 · 매도분 원가 대비</small></dt><dd>${pctHtml(t.returnPct)}</dd></div>
     </dl></section>`;
@@ -450,7 +473,7 @@ export function dayHtml(date: string, s: Snapshot | null, focus: string | null, 
       <div><dt>평가손익</dt><dd>${pnlHtml(d.unrealizedPnl)}</dd></div>
       <div><dt>남은 수량</dt><dd>${esc(shares(d.heldAfter))}</dd></div></dl>
     <p class="lt-fine">비용 ${d.costConfirmed ? `확정 · 수수료 ${won(d.fee)} · 제세금 ${won(d.tax)}` : '미확정 · 장후 보고 후 확정'}${d.reportAt ? ` · 장후 보고 ${esc(formatTime(d.reportAt))}` : ''} · 평가손익은 장후 보고 기준</p>` : '';
-  const trades = d?.trades.length ? d.trades.map(tradeHtml).join('') : d ? empty(detail ?? '주문 기록 없음') : '';
+  const trades = d?.trades.length ? d.trades.map((t) => tradeHtml(t)).join('') : d ? empty(detail ?? '주문 기록 없음') : '';
   const timeline = events.length ? timelineHtml(events, { focus, linkDate: date }) : empty('이날 기록된 사건이 없습니다');
   return banner + head + (totals ? block('그날 결과', totals) : '')
     + (d ? block('주문과 체결', trades, '−1.5%·+3%는 관찰 기록이며 익절·손절 주문이 아닙니다. 증권사 접수는 체결이 아닙니다.') : '')

@@ -19,7 +19,7 @@
 .live-page .days > li { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .5rem 1.5rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .live-page .day-date { align-self: start; font: 700 1rem var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
 .live-page .runs { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
-.live-page .runs a { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: .3rem 1rem; align-items: baseline; padding: .35rem .5rem; margin: -.35rem -.5rem; border-radius: 8px; color: var(--text); transition: background-color var(--fast); }
+.live-page .runs a { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .3rem 1rem; align-items: baseline; padding: .35rem .5rem; margin: -.35rem -.5rem; border-radius: 8px; color: var(--text); transition: background-color var(--fast); }
 .live-page .runs a:hover, .live-page .runs a:focus-visible { background: rgba(var(--light), .05); }
 .live-page .runs .model { color: var(--muted); font: 600 .82rem var(--body); overflow-wrap: anywhere; }
 .live-page .runs .picks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
@@ -167,7 +167,7 @@
 @media (max-width: 860px) {
   .live-page .top { grid-template-columns: 1fr; }
   .live-page .days > li { grid-template-columns: 1fr; }
-  .live-page .runs a { grid-template-columns: 1fr; }
+  .live-page .runs a { grid-template-columns: 4.15rem minmax(0, 1fr); }
   .live-page .lp-detail { margin-left: 0; }
   .live-page .texts { grid-template-columns: 1fr; }
   .live-page .lp-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -180,3 +180,12 @@
 }
 .live-page .lp-origin { margin: 0; color: var(--muted); font: 500 .85rem/1.5 var(--body); }
 .live-page .lp-origin a { color: var(--text); font-weight: 700; }
+
+.live-page .lp-model-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0; }
+.live-page .lp-model-switch a { padding: .65rem 1rem; border: 1px solid var(--line-strong); border-radius: 2rem; color: var(--muted); }
+.live-page .lp-model-switch [aria-current="page"] { background: var(--text); color: var(--bg); }
+.live-page .lp-position { display: block; margin-block: .4rem; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.live-page .lp-position strong { color: var(--text); white-space: nowrap; }
+
+.live-page .record-key { margin: .4rem 0 1rem; color: var(--muted); font-size: .84rem; }
+.live-page .runs .lp-pick { white-space: nowrap; }

@@ -8,20 +8,24 @@ import { liveTradingConfig as config, archiveUrls, indexUrls } from '../data/liv
 import { newEventMarker } from './live-new-events';
 import type { z } from 'astro/zod';
 
-/** First source that has it; null = every reachable source says "not there yet"; throws = none could be read. */
-async function readFirst<T>(urls: string[], parse: (v: unknown) => T): Promise<T | null> {
-  let missing = false, failed = false;
-  for (const u of urls) {
-    const controller = new AbortController(); const t = setTimeout(() => controller.abort(), config.timeoutMs);
+/** The bucket and the site's durable copy can lead each other. Use the newest valid publication. */
+async function readLatest<T extends { updatedAt: string }>(urls: string[], parse: (v: unknown) => T): Promise<T | null> {
+  const results = await Promise.allSettled(urls.map(async (url) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), config.timeoutMs);
     try {
-      const r = await fetch(u, { cache: 'no-store', credentials: 'omit', signal: controller.signal, headers: { Accept: 'application/json' } });
-      if (r.status === 404 || r.status === 403) { missing = true; continue; }
-      if (!r.ok) throw new Error('HTTP');
-      return parse(await r.json());
-    } catch { failed = true; } finally { clearTimeout(t); }
+      const response = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.status === 404 || response.status === 403) return null;
+      if (!response.ok) throw new Error('HTTP');
+      return parse(await response.json());
+    } finally { clearTimeout(timer); }
+  }));
+  let newest: T | null = null;
+  for (const result of results) {
+    if (result.status === 'fulfilled' && result.value && (!newest || Date.parse(result.value.updatedAt) > Date.parse(newest.updatedAt))) newest = result.value;
   }
-  if (missing && !failed) return null;
-  throw new Error('unreachable');
+  if (!newest && results.some((r) => r.status === 'rejected')) throw new Error('unreachable');
+  return newest;
 }
 
 export function connectLivePage() {
@@ -47,7 +51,7 @@ export function connectLivePage() {
   const records = root.querySelector<HTMLElement>('[data-live-records]');
   const count = root.querySelector<HTMLElement>('[data-records-count]');
   const dayBox = root.querySelector<HTMLElement>('[data-live-day]')!;
-  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
   let index: z.infer<typeof indexSchema> | null = null;
   let day: z.infer<typeof snapshotSchema> | null = null;
   let shownAt = '', painted = '', jumped = false, timer: ReturnType<typeof setTimeout>, busy = false;
@@ -57,30 +61,39 @@ export function connectLivePage() {
   async function poll() {
     if (busy || document.hidden) return;
     busy = true; clearTimeout(timer);
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     let failed = false, dayFailed = false;
     try {
       try {
-        const ix = await readFirst(indexUrls(), (v) => indexSchema.parse(v));
+        const ix = await readLatest(indexUrls(), (v) => indexSchema.parse(v));
         if (ix && (!index || Date.parse(ix.updatedAt) >= Date.parse(index.updatedAt))) index = ix;
       } catch { if (!date) failed = true; }
       if (date) {
         try {
-          const s = await readFirst(archiveUrls(date), (v) => snapshotSchema.parse(v));
+          const s = await readLatest(archiveUrls(date), (v) => snapshotSchema.parse(v));
           if (s && (!day || Date.parse(s.updatedAt) >= Date.parse(day.updatedAt))) day = s;
         } catch { failed = true; dayFailed = true; }
-        const days = index?.days.map((d) => d.date).sort() ?? [];
+        const days = [...new Set(index?.days.map((d) => d.date) ?? [])].sort();
         const html = dayDetailHtml(date, day, research, event, {
-          prev: [...days].reverse().find((d) => d < date), next: days.find((d) => d > date), startDate: index?.startDate ?? null, today, failed: dayFailed && !day });
+          prev: [...days].reverse().find((d) => d < date), next: days.find((d) => d > date), today, selected: q.get('model') ?? location.hash.slice(1), failed: dayFailed && !day });
         if (html !== painted) { dayBox.innerHTML = html; painted = html; if (day) markNew(dayBox); }
         // jump once: to the linked event, or to the model section named in the address (#m-...)
         if (!jumped) {
-          const target = (event && dayBox.querySelector('#focus')) || (location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1))));
+          const target = (event && dayBox.querySelector('#focus')) || (location.hash.length > 1 && document.getElementById(location.hash.slice(1)));
           if (target) { target.scrollIntoView({ block: event ? 'center' : 'start' }); jumped = true; }
           else if (!event && day) jumped = true;
         }
       } else {
-        paint(top, topHtml(index, research, failed));
-        const rec = recordsHtml(index, research, today, failed);
+        const latest = index?.days.map((d) => d.date).sort().at(-1);
+        paint(top, topHtml(index, research, failed, today, day));
+        if (latest) {
+          try {
+            const archive = await readLatest(archiveUrls(latest), (v) => snapshotSchema.parse(v));
+            if (archive && (!day || day.date !== latest || Date.parse(archive.updatedAt) >= Date.parse(day.updatedAt))) day = archive;
+          } catch { failed = true; }
+          paint(top, topHtml(index, research, failed, today, day));
+        }
+        const rec = recordsHtml(index, research, failed);
         paint(records, rec.html);
         if (count) count.textContent = index ? `${rec.count}일` : '';
       }

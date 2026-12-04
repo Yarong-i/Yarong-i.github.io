@@ -60,12 +60,13 @@ export const operatorSchema = z.object({
   closedTrades: number.int().nullable(), winningTrades: number.int().nullable(),
   costBasis: z.enum(['net', 'gross', 'unknown']), returnMethod: z.string().min(1).nullable(),
 });
+const indexDay = daySummary.pick({ date: true, result: true, reason: true, symbol: true, name: true, stocks: true, buyAmount: true, realizedPnl: true, heldAfter: true, costConfirmed: true })
+    .extend({ model: z.string().optional(), sellAmount: number.optional() });
 /** live/index.json: the public list of operating days (the bucket cannot be listed). */
 export const indexSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), model: z.string(), startDate: z.iso.date().nullable(),
   operators: z.array(operatorSchema).optional(),
-  days: z.array(daySummary.pick({ date: true, result: true, reason: true, symbol: true, name: true, stocks: true, buyAmount: true, realizedPnl: true, heldAfter: true, costConfirmed: true })
-    .extend({ model: z.string().optional(), sellAmount: number.optional() })),
+  days: z.array(indexDay.extend({ modelSummaries: z.array(indexDay.required({ model: true })).optional() })),
 });
 export const snapshotSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), records: z.array(record),
@@ -73,15 +74,16 @@ export const snapshotSchema = z.object({
   brokerCheckedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   // per-date archive files carry their date; day-level events (no-buy reason, post-close report) have IDs too
   date: z.iso.date().optional(),
-  dayEvents: z.array(z.object({ id: eventId, at: z.iso.datetime({ offset: true }), date: z.iso.date(), text: z.string().min(1), test: z.boolean().optional() })).optional(),
+  dayEvents: z.array(z.object({ model: z.string().optional(), id: eventId, at: z.iso.datetime({ offset: true }), date: z.iso.date(), text: z.string().min(1), test: z.boolean().optional() })).optional(),
   // summary of the target day (home) / of this archive's date, as of the end of that day
   day: daySummary.nullable().optional(),
   summary: daySummary.nullable().optional(),
+  modelSummaries: z.array(daySummary).optional(),
   operation: z.object({
     model: z.string().min(1), orderSend: z.boolean(), startDate: z.iso.date().nullable(),
     phase: z.enum(['off', 'before_start', 'pre_open', 'in_session', 'closed']),
     tradingDate: z.iso.date(), sessionOpen: z.string().nullable().optional(), sessionClose: z.string().nullable().optional(),
-    realOrders: number.int(),
+    realOrders: number.int(), nextAction: z.string().nullable().optional(),
   }).optional(),
   operators: z.array(z.object({
     model: z.string().min(1), since: z.iso.date(), through: z.iso.date(),

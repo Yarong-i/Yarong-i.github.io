@@ -1,10 +1,9 @@
-// Build time: the research record of each day's operating model, embedded in /live/ so a live trade can be read next
-// to the recommendation it came from (same picks, scores, reasons and risks as 주식 연구). Only the operating model is
-// taken: the live executor trades the operating model's final first pick, and comparison models are never added.
+import { liveModels } from './live-models';
 import { getResearchDays, premarketState, formatStamp, tableNames, displayName, modelSlug, homePicks } from './research';
 
 export type LiveResearchDay = {
   date: string;
+  modelId: string;
   market: string;
   models: number;  // runs of any model that day (0 = nothing published yet)
   run: null | {
@@ -17,12 +16,13 @@ export type LiveResearchDay = {
 
 export async function liveResearchDays(): Promise<LiveResearchDay[]> {
   const days = await getResearchDays();
-  return days.map((d) => {
-    const run = d.data.models.find((m) => m.role === 'operating');
-    if (!run) return { date: d.id, market: d.data.market, models: d.data.models.length, run: null };
+  return days.flatMap((d) => liveModels.map((model) => {
+    const info = { date: d.id, modelId: model.id, market: d.data.market, models: d.data.models.length };
+    const run = d.data.models.find((m) => modelSlug(m.model) === model.id);
+    if (!run) return { ...info, run: null };
     const st = premarketState(run);
     return {
-      date: d.id, market: d.data.market, models: d.data.models.length,
+      ...info,
       run: {
         model: run.model, slug: modelSlug(run.model), name: tableNames(d.data.models).get(run.model) ?? displayName(run),
         publishedAt: run.premarket.publishedAt ? formatStamp(run.premarket.publishedAt, false) ?? null : null,
@@ -32,5 +32,5 @@ export async function liveResearchDays(): Promise<LiveResearchDay[]> {
           reasons: p.reasons, risks: p.risks, conditions: p.changeConditions })),
       },
     };
-  });
+  }));
 }
