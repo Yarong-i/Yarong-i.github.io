@@ -25,6 +25,7 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   </div>
   <div data-latest-panel>
     <details class="lt-body lt-costs"><summary>누적 집계 기준과 비용</summary><div data-live-costs set:html={costBreakdown(history.total)} /></details>
+    <p class="lt-model-status">Sonnet · 운용 중<span aria-hidden="true"> / </span>Fable · 12/7 운용 예정</p>
     <div class="lt-monitor"><div data-live-side set:html={homeSideHtml(snapshot, status)} />
       <div class="lt-body" data-live-body set:html={homeBodyHtml(snapshot, error)} />
       <p class="lt-checked" data-live-checked>{liveChecked(snapshot)}</p>
