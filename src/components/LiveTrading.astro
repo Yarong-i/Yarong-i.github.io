@@ -25,11 +25,21 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   </div>
   <div data-latest-panel>
     <details class="lt-body lt-costs"><summary>누적 집계 기준과 비용</summary><div data-live-costs set:html={costBreakdown(history.total)} /></details>
-    <p class="lt-model-status">Sonnet · 운용 중<span aria-hidden="true"> / </span>Fable · 12/7 운용 예정</p>
     <div class="lt-monitor"><div data-live-side set:html={homeSideHtml(snapshot, status)} />
       <div class="lt-body" data-live-body set:html={homeBodyHtml(snapshot, error)} />
       <p class="lt-checked" data-live-checked>{liveChecked(snapshot)}</p>
     </div>
+    <section class="lt-monitor lt-fable" aria-label="Fable 실전 운용">
+      <dl class="lt-side-facts">
+        <div><dt>운영 모델</dt><dd>Claude Fable 5.2</dd></div>
+        <div><dt>현재 상태</dt><dd>12/7 운용 예정</dd></div>
+      </dl>
+      <dl class="lt-fable-fields">
+        {['추천 종목', '매수 주문', '체결 수량', '보유 수량', '평균 매수가', '실현손익'].map(label => (
+          <div><dt>{label}</dt><dd>—</dd></div>
+        ))}
+      </dl>
+    </section>
   </div>
   <div data-replay-panel class="lt-monitor lt-body" hidden></div>
   <a class="lt-index-link" href="/live/">날짜별 실전 기록 →</a>
@@ -40,3 +50,9 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   import { connectLiveTrading } from '../utils/live-trading-client';
   connectLiveTrading();
 </script>
+<style>
+  .lt-fable { margin-top: 1rem; }
+  .lt-fable-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem; margin: 1rem 0 0; }
+  .lt-fable-fields dt { color: var(--faint); font-size: .8rem; }
+  .lt-fable-fields dd { margin: .25rem 0 0; }
+</style>
