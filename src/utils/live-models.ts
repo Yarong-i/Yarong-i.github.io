@@ -12,15 +12,19 @@ export const liveModels = [
 ];
 export type LiveModel = (typeof liveModels)[number];
 
-export function modelDayRows(ix: Index, date: string) {
-  const rows = new Map<string, Row>();
-  for (const day of ix.days.filter((d) => d.date === date)) {
+export function modelRowsByDate(ix: Index) {
+  const dates = new Map<string, Map<string, Row>>();
+  for (const day of ix.days) {
     // When a publisher includes model summaries the outer row may be an account aggregate.
     for (const row of day.modelSummaries ?? [day]) {
-      if (row.date === date) rows.set(modelSlug(row.model ?? ix.model), row);
+      const id = modelSlug(row.model ?? ix.model);
+      if (row.date !== day.date || !liveModels.some((model) => model.id === id)) continue;
+      const rows = dates.get(day.date) ?? new Map<string, Row>();
+      rows.set(id, row);
+      dates.set(day.date, rows);
     }
   }
-  return rows;
+  return dates;
 }
 
 export function modelArchive(s: Archive | null, date: string, id: string): Archive | null {

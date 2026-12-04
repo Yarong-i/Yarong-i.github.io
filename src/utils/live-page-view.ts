@@ -10,13 +10,12 @@ import {
   dailyNetHtml, esc, tagText, tag, empty, won, shares, pnlHtml, pctHtml, kstDay, kstClock, isLive, sold, resultLabel, resultDetail,
   eventsOf, timelineHtml, tradeHtml, dayLink, stockHeroes,
 } from './live-trading-view';
-import { liveModels, modelArchive, modelDayRows, modelWaiting, positions, type LiveModel } from './live-models';
+import { liveModels, modelArchive, modelRowsByDate, modelWaiting, positions, type LiveModel } from './live-models';
 import { modelSlug } from './model-slug';
 type Snapshot = z.infer<typeof snapshotSchema>;
 type Index = z.infer<typeof indexSchema>;
 type Day = z.infer<typeof daySummary>;
 type Trade = Day['trades'][number];
-type Row = Index['days'][number];
 
 const DASH = '—';
 const dow = (d: string) => '일월화수목금토'[new Date(`${d}T00:00:00Z`).getUTCDay()];
@@ -78,10 +77,10 @@ function runFor(research: LiveResearchDay[], date: string, model: LiveModel) {
 export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: boolean, today = kstDay(Date.now()), archive: Snapshot | null = null): string {
   if (!ix) return `<div class="lp-today">${empty(failed ? '미연동 · 실전 기록을 읽지 못했습니다 · 다시 시도 중' : '실전 기록 확인 중')}</div>`;
   const date = ix.days.map((d) => d.date).sort().at(-1) ?? ix.startDate;
-  const rows = date ? modelDayRows(ix, date) : new Map<string, Row>();
+  const rows = date ? modelRowsByDate(ix).get(date) : undefined;
   const body = liveModels.map((model) => {
     const scoped = date ? modelArchive(archive, date, model.id) : null;
-    const row = scoped?.summary ?? rows.get(model.id);
+    const row = scoped?.summary ?? rows?.get(model.id);
     const r = date ? runFor(research, date, model) : undefined;
     const link = row ? linkOf(r, row) : null;
     const pick = link?.pick;
@@ -117,9 +116,9 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
 // ---------------------------------------------------------------- 날짜별 기록
 export function recordsHtml(ix: Index | null, research: LiveResearchDay[], failed: boolean): { html: string; count: number } {
   if (!ix) return { html: empty(failed ? '날짜별 기록 연결 실패' : '날짜별 기록 확인 중'), count: 0 };
-  const dates = [...new Set(ix.days.map((d) => d.date))].sort().reverse();
-  const items = dates.map((date) => {
-    const lines = liveModels.map((model) => `<li><a href="${esc(modelLink(date, model))}">
+  const dates = [...modelRowsByDate(ix)].sort(([a], [b]) => b.localeCompare(a));
+  const items = dates.map(([date, rows]) => {
+    const lines = liveModels.filter((model) => rows.has(model.id)).map((model) => `<li><a href="${esc(modelLink(date, model))}">
       <span class="model">${esc(model.short)}</span><span class="picks">${picksCell(runFor(research, date, model))}</span>
     </a></li>`).join('');
     return `<li><a class="day-date" href="${esc(dayLink(date))}"><time datetime="${esc(date)}">${esc(date.replaceAll('-', '. '))}. (${esc(dow(date))})</time></a>
