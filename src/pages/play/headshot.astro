@@ -1,0 +1,18 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import HeadshotChallenge from '../../components/HeadshotChallenge.astro';
+---
+<BaseLayout title="헤드샷 챌린지 — YARONG" description="30초 동안 정면 좌우에 잠깐 나타나는 표적의 머리를 맞히는 데스크톱 마우스 에임 게임.">
+  <div class="page shell wide">
+    <a class="arrow-link back" href="/play">미니게임</a>
+    <h1 class="title">헤드샷 챌린지</h1>
+    <p class="lead">30초 동안 정면 좌우에 잠깐 나타나는 표적의 머리만 맞히세요. 마우스가 있는 데스크톱용입니다.</p>
+    <HeadshotChallenge />
+  </div>
+</BaseLayout>
+<style>
+  .wide { max-width: 84rem; }
+  .back { margin-bottom: 1rem; }
+  .title { margin: 0 0 .5rem; font: 800 clamp(2.2rem, 5vw, 3.6rem)/1 var(--display); letter-spacing: -.045em; }
+  .lead { margin: 0 0 1.5rem; color: var(--muted); }
+</style>

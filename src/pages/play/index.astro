@@ -14,6 +14,12 @@ const junk = await getEntry('projects', 'junk-factory');
           <span class="txt"><strong>반응속도 테스트</strong><span>신호가 바뀌는 순간 누르기. 5번 재서 평균과 최고 기록을 봅니다.</span><em>바로 하기 →</em></span>
         </a>
       </li>
+      <li>
+        <a class="game headshot" href="/play/headshot">
+          <span class="thumb" aria-hidden="true"><span class="mob"><span class="mob-head"></span><span class="mob-body"></span></span><span class="aim"></span></span>
+          <span class="txt"><strong>헤드샷 챌린지</strong><span>30초 동안 정면 좌우에 잠깐 나타나는 표적의 머리를 맞히는 데스크톱 마우스 에임 게임.</span><em>바로 하기 →</em></span>
+        </a>
+      </li>
       {junk && (
         <li>
           <a class="game" href={junk.data.playUrl ?? `/projects/${junk.id}/`} {...(junk.data.playUrl ? { rel: 'noopener', target: '_blank' } : {})}>
@@ -37,6 +43,14 @@ const junk = await getEntry('projects', 'junk-factory');
   .reaction .thumb { background: linear-gradient(90deg, #B42318 50%, #12864A 50%); transition: background-position 300ms; }
   .sig { width: 34%; aspect-ratio: 1; border-radius: 50%; border: 6px solid #fff; background: #B42318; transition: background-color 120ms linear; }
   .reaction:hover .sig, .reaction:focus-visible .sig { background: #12864A; }
+  /* 헤드샷 챌린지: a target's head under the crosshair (the head turns gold on hover, as on a hit). */
+  .headshot .thumb { position: relative; background: radial-gradient(120% 90% at 50% 100%, #141A2A, #04050A 70%); }
+  .mob { position: absolute; left: 50%; bottom: 14%; display: grid; justify-items: center; translate: -50% 0; }
+  .mob-head { width: 2.6rem; aspect-ratio: 1; border-radius: 50%; background: #C9A24A; transition: background-color 120ms linear, box-shadow 200ms; }
+  .mob-body { width: 3.6rem; height: 4.6rem; margin-top: .2rem; border-radius: 1.4rem 1.4rem .5rem .5rem; background: #3B4256; }
+  .aim { position: absolute; left: 50%; bottom: calc(14% + 4.8rem + 1.3rem); width: 2.2rem; height: 2.2rem; translate: -50% 50%;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; mask: radial-gradient(circle, transparent 5px, #000 6px); }
+  .headshot:hover .mob-head, .headshot:focus-visible .mob-head { background: #FFC660; box-shadow: 0 0 0 6px rgba(255, 198, 96, .25); }
   .txt { display: grid; gap: .4rem; padding: 1.25rem 1.4rem 1.5rem; }
   .txt strong { font: 800 1.5rem var(--display); letter-spacing: -.03em; }
   .txt span { color: var(--muted); line-height: 1.55; }

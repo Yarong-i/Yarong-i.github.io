@@ -1,0 +1,643 @@
+---
+// 헤드샷 챌린지: a 30-second desktop aim game. The player stands still; the mouse turns the view (pointer lock) and the
+// crosshair stays in the centre. One target at a time appears left or right of the direction faced at the start, walks a
+// little closer and leaves after TARGET_EXPOSURE_MS. Only a head hit counts. Every tuning value lives in
+// src/utils/headshot-config.ts. Settings (sensitivity, volume) and personal records (finished rounds only) are kept in
+// this browser only; records are compared only with records made under the same exposure time and round length.
+import { HEADSHOT as C } from '../utils/headshot-config';
+---
+<div class="hs" data-hs>
+  <div class="hs-stage" data-hs-stage>
+    <canvas class="hs-canvas" data-hs-canvas role="img" aria-label="헤드샷 챌린지 게임 화면"></canvas>
+    <div class="hs-hud" data-hs-hud hidden>
+      <span>남은 시간 <b data-hs-time>30.0</b>초</span>
+      <span>처치 <b data-hs-kills>0</b></span>
+    </div>
+
+    <div class="hs-panel" data-hs-panel="ready">
+      <div class="hs-card">
+        <h2>헤드샷 챌린지</h2>
+        <ul class="hs-rules">
+          <li>{C.ROUND_MS / 1000}초 동안 정면 좌우에 나타나는 표적의 <b>머리</b>를 맞히세요.</li>
+          <li>표적은 {C.TARGET_EXPOSURE_MS / 1000}초 뒤 사라집니다. 몸통이나 허공은 0킬이고, 남은 시간 동안 다시 쏠 수 있습니다.</li>
+          <li>마우스로 시점을 돌리고 왼쪽 클릭으로 쏩니다. Esc를 누르면 일시정지합니다.</li>
+        </ul>
+        <div data-hs-slot>
+          <div class="hs-settings" data-hs-settings>
+            <div class="hs-set">
+              <label for="hs-sens-range">마우스 감도</label>
+              <div class="hs-set-row">
+                <input id="hs-sens-range" aria-describedby="hs-sens-help" type="range" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT} data-hs-sens-range />
+                <span class="hs-num"><input type="number" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT.toFixed(2)} inputmode="decimal" aria-label="마우스 감도 배율" data-hs-sens-num />배</span>
+              </div>
+              <p class="hs-help" id="hs-sens-help">무선 마우스에서 시점이 끊긴다면 마우스 설정에서 폴링레이트를 낮춰 보세요. 테스트 환경에서는 8000Hz에서 끊김이 재현됐습니다.</p>
+            </div>
+            <div class="hs-set">
+              <label for="hs-vol-range">효과음 음량</label>
+              <div class="hs-set-row">
+                <input id="hs-vol-range" type="range" min="0" max="100" step="1" value={C.VOLUME_DEFAULT} data-hs-vol-range />
+                <output class="hs-vol-out" for="hs-vol-range" data-hs-vol-out>{C.VOLUME_DEFAULT}%</output>
+                <button type="button" class="hs-listen" data-hs-listen>소리 듣기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary hs-go" data-hs-start>게임 시작</button>
+        <p class="hs-msg" data-hs-msg role="status"></p>
+        <p class="hs-touch" data-hs-touch hidden>마우스가 연결된 데스크톱에서 플레이할 수 있습니다.</p>
+        <section class="hs-rec" aria-label="내 기록">
+          <div class="hs-rec-best" data-hs-best></div>
+          <details class="hs-recent" data-hs-recent-box hidden>
+            <summary>최근 {C.RECENT_RECORDS}판</summary>
+            <div class="hs-recent-scroll"><table class="hs-recent-table">
+              <thead><tr><th scope="col">날짜·시각</th><th scope="col" class="num">처치</th><th scope="col" class="num">발사</th><th scope="col" class="num">명중률</th><th scope="col" class="num">노출</th></tr></thead>
+              <tbody data-hs-recent></tbody>
+            </table></div>
+          </details>
+        </section>
+      </div>
+    </div>
+
+    <div class="hs-panel" data-hs-panel="paused" hidden>
+      <div class="hs-card">
+        <h2>일시정지</h2>
+        <p class="hs-sub">남은 시간과 표적은 멈춰 있습니다. 설정은 바로 반영됩니다.</p>
+        <div data-hs-slot></div>
+        <button type="button" class="btn btn-primary hs-go" data-hs-resume>계속하기</button>
+        <p class="hs-msg" data-hs-msg role="status"></p>
+      </div>
+    </div>
+
+    <div class="hs-panel" data-hs-panel="over" hidden>
+      <div class="hs-card hs-result">
+        <h2>끝</h2>
+        <p class="hs-final"><span>이번 처치</span><b data-hs-final>0</b></p>
+        <p class="hs-badge" data-hs-badge hidden></p>
+        <p class="hs-stats" data-hs-stats></p>
+        <p class="hs-prev" data-hs-prev></p>
+        <p class="hs-msg" data-hs-save-msg></p>
+        <button type="button" class="btn btn-primary hs-go" data-hs-restart>다시 시작</button>
+        <p class="hs-msg" data-hs-msg role="status"></p>
+      </div>
+    </div>
+  </div>
+  <p class="hs-foot">설정과 기록은 이 브라우저에만 저장되며, 다른 사람과 비교하지 않습니다. 30초를 끝낸 판만 기록합니다.</p>
+  <noscript><p class="hs-foot">헤드샷 챌린지는 자바스크립트가 켜져 있어야 작동합니다.</p></noscript>
+</div>
+
+<script>
+  import { HEADSHOT as C, HEADSHOT_RECORDS_KEY, HEADSHOT_SETTINGS_KEY } from '../utils/headshot-config';
+
+  type State = 'ready' | 'playing' | 'paused' | 'over';
+  type Kind = (typeof C.KINDS)[number];
+  interface Target { kind: Kind; x: number; z: number; dx: number; dz: number; bornAt: number }
+  interface Effect { type: 'head' | 'body'; at: number; x?: number; y?: number; z?: number }
+
+  const DEG = Math.PI / 180;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+
+  // ── Settings: applied at once, kept in localStorage (a convenience; the game works without it). ──
+  const settings = { sens: C.SENSITIVITY_DEFAULT as number, volume: C.VOLUME_DEFAULT as number };
+  try {
+    const saved = JSON.parse(localStorage.getItem(HEADSHOT_SETTINGS_KEY) ?? 'null');
+    if (saved && Number.isFinite(saved.sens)) settings.sens = clamp(Math.round(saved.sens * 100) / 100, C.SENSITIVITY_MIN, C.SENSITIVITY_MAX);
+    if (saved && Number.isFinite(saved.volume)) settings.volume = clamp(Math.round(saved.volume), 0, 100);
+  } catch { /* storage unavailable */ }
+  const saveSettings = () => { try { localStorage.setItem(HEADSHOT_SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage unavailable */ } };
+
+  // ── Sound: a short shot on every click and, on a headshot, a bright hit on top. Both follow the volume setting;
+  // at 0 % neither creates any audio node at all. ──
+  let audio: AudioContext | null = null;
+  let noise: AudioBuffer | null = null;
+  const ensureAudio = () => {
+    if (!audio) { try { audio = new AudioContext(); } catch { audio = null; } }
+    if (audio?.state === 'suspended') void audio.resume();
+    return audio;
+  };
+  const level = () => Math.pow(settings.volume / 100, 2);
+  const output = (ac: AudioContext, gain: number) => { const out = ac.createGain(); out.gain.value = gain; out.connect(ac.destination); return out; };
+  /** The shot: a dry noise crack through a low-pass plus a low thump, about 0.1 s. `duck` lowers it under a hit. */
+  const playShot = (duck = 1) => {
+    if (settings.volume <= 0) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime, out = output(ac, level() * 0.4 * duck);
+    if (!noise) {
+      const len = Math.floor(ac.sampleRate * 0.06);
+      noise = ac.createBuffer(1, len, ac.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const src = ac.createBufferSource(), lp = ac.createBiquadFilter();
+    src.buffer = noise; lp.type = 'lowpass'; lp.frequency.value = 2200;
+    src.connect(lp); lp.connect(out); src.start(t);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.11);
+  };
+  /** The headshot: a bright two-step "tink" an octave and more above the shot, so it sits clearly on top of it. */
+  const playHit = () => {
+    if (settings.volume <= 0) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const t = ac.currentTime, out = output(ac, level() * 0.85);
+    [[1480, 0, 'triangle'], [2220, 0.04, 'triangle'], [2960, 0.04, 'sine']].forEach(([freq, delay, type]) => {
+      const f = freq as number, d = delay as number;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type as OscillatorType;
+      o.frequency.setValueAtTime(f, t + d);
+      o.frequency.exponentialRampToValueAtTime(f * 1.2, t + d + 0.08);
+      g.gain.setValueAtTime(0.0001, t + d);
+      g.gain.exponentialRampToValueAtTime(type === 'sine' ? .45 : 1, t + d + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.16);
+      o.connect(g); g.connect(out);
+      o.start(t + d); o.stop(t + d + 0.18);
+    });
+  };
+  const playHeadshot = () => { playShot(0.55); playHit(); };
+
+  // ── Records: finished rounds only. Best per rule (exposure time and round length), the last few rounds in order. ──
+  interface Run { at: string; kills: number; shots: number; accuracy: number; exposureMs: number; roundMs: number }
+  interface Records { recent: Run[]; best: Record<string, Run> }
+  const ruleKey = (r: { exposureMs: number; roundMs: number }) => `${r.exposureMs}/${r.roundMs}`;
+  const isRun = (r: unknown): r is Run => !!r && typeof r === 'object' && ['kills', 'shots', 'accuracy', 'exposureMs', 'roundMs'].every((k) => Number.isFinite((r as Record<string, number>)[k])) && typeof (r as Run).at === 'string';
+  const loadRecords = (): Records => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(HEADSHOT_RECORDS_KEY) ?? 'null');
+      const recent = Array.isArray(raw?.recent) ? raw.recent.filter(isRun).slice(0, C.RECENT_RECORDS) : [];
+      const best: Record<string, Run> = {};
+      if (raw?.best && typeof raw.best === 'object') for (const [k, v] of Object.entries(raw.best)) if (isRun(v)) best[k] = v;
+      return { recent, best };
+    } catch { return { recent: [], best: {} }; }
+  };
+  const saveRecords = (r: Records) => { try { localStorage.setItem(HEADSHOT_RECORDS_KEY, JSON.stringify(r)); return true; } catch { return false; } };
+  const pct = (r: Run) => `${(r.accuracy * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const p = Object.fromEntries(new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+    return `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}`;
+  };
+  const sec = (ms: number) => `${+(ms / 1000).toFixed(2)}초`;
+
+  document.querySelectorAll<HTMLElement>('[data-hs]').forEach((root) => {
+    const q = <T extends Element>(sel: string, from: ParentNode = root) => from.querySelector<T>(sel)!;
+    const stage = q<HTMLElement>('[data-hs-stage]');
+    const canvas = q<HTMLCanvasElement>('[data-hs-canvas]');
+    const g = canvas.getContext('2d')!;
+    const hud = q<HTMLElement>('[data-hs-hud]');
+    const timeEl = q<HTMLElement>('[data-hs-time]');
+    const killsEl = q<HTMLElement>('[data-hs-kills]');
+    const finalEl = q<HTMLElement>('[data-hs-final]');
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-hs-panel]')];
+    const settingsEl = q<HTMLElement>('[data-hs-settings]');
+    const sensRange = q<HTMLInputElement>('[data-hs-sens-range]');
+    const sensNum = q<HTMLInputElement>('[data-hs-sens-num]');
+    const volRange = q<HTMLInputElement>('[data-hs-vol-range]');
+    const volOut = q<HTMLOutputElement>('[data-hs-vol-out]');
+    const bestEl = q<HTMLElement>('[data-hs-best]');
+    const recentBox = q<HTMLDetailsElement>('[data-hs-recent-box]');
+    const recentBody = q<HTMLElement>('[data-hs-recent]');
+    const badgeEl = q<HTMLElement>('[data-hs-badge]');
+    const statsEl = q<HTMLElement>('[data-hs-stats]');
+    const prevEl = q<HTMLElement>('[data-hs-prev]');
+    const saveMsg = q<HTMLElement>('[data-hs-save-msg]');
+
+    // ── State. One loop and one set of listeners for the page's life: a restart only resets these values. ──
+    let state: State = 'ready';
+    let pending: 'start' | 'resume' | null = null;
+    let yaw = 0, pitch = 0;          // radians; yaw 0 = the direction faced at the start
+    let elapsed = 0;                 // round time in ms; advances only while playing
+    let kills = 0;
+    let shots = 0;
+    let recorded = false;            // this round's record is written once
+    let target: Target | null = null;
+    let nextSpawnAt = 0;
+    let lastSide = 0;
+    let effects: Effect[] = [];
+    let flashAt = -1e9;              // crosshair hit marker (real time)
+    let shotAt = -1e9;               // crosshair kick on every shot (real time)
+    let lastFrame = performance.now();
+    let W = 0, H = 0;
+
+    // ── Panels ──
+    const show = (name: State | null) => {
+      panels.forEach((p) => {
+        const on = p.dataset.hsPanel === name;
+        p.hidden = !on;
+        if (on) {
+          const slot = p.querySelector('[data-hs-slot]');
+          if (slot && settingsEl.parentElement !== slot) slot.appendChild(settingsEl);
+          q<HTMLElement>('[data-hs-msg]', p).textContent = '';
+        }
+      });
+      hud.hidden = !(name === null || name === 'paused');
+    };
+    const message = (text: string) => { const p = panels.find((x) => !x.hidden); if (p) q<HTMLElement>('[data-hs-msg]', p).textContent = text; };
+    if (!matchMedia('(pointer: fine)').matches) q<HTMLElement>('[data-hs-touch]').hidden = false;
+
+    // ── Settings controls ──
+    const paintSettings = () => {
+      sensRange.value = String(settings.sens);
+      if (document.activeElement !== sensNum) sensNum.value = settings.sens.toFixed(2);
+      volRange.value = String(settings.volume);
+      volOut.value = settings.volume === 0 ? '음소거' : `${settings.volume}%`;
+      volOut.textContent = volOut.value;
+    };
+    const setSens = (v: number) => { settings.sens = clamp(Math.round(v * 100) / 100, C.SENSITIVITY_MIN, C.SENSITIVITY_MAX); saveSettings(); paintSettings(); };
+    sensRange.addEventListener('input', () => setSens(Number(sensRange.value)));
+    sensNum.addEventListener('input', () => {
+      const v = Number(sensNum.value);
+      if (sensNum.value !== '' && Number.isFinite(v) && v >= C.SENSITIVITY_MIN && v <= C.SENSITIVITY_MAX) { settings.sens = Math.round(v * 100) / 100; saveSettings(); sensRange.value = String(settings.sens); }
+    });
+    sensNum.addEventListener('change', () => { const v = Number(sensNum.value); setSens(Number.isFinite(v) && sensNum.value !== '' ? v : settings.sens); sensNum.value = settings.sens.toFixed(2); });
+    volRange.addEventListener('input', () => { settings.volume = clamp(Math.round(Number(volRange.value)), 0, 100); saveSettings(); paintSettings(); });
+    // 소리 듣기 plays exactly what a headshot plays: the shot with the hit on top.
+    q<HTMLButtonElement>('[data-hs-listen]').addEventListener('click', () => playHeadshot());
+    paintSettings();
+
+    // ── Pointer lock ──
+    const locked = () => document.pointerLockElement === stage;
+    const lock = (why: 'start' | 'resume') => {
+      ensureAudio();
+      pending = why;
+      const fail = () => { pending = null; message('마우스 잠금을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); };
+      try {
+        const r = stage.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (r && typeof r.catch === 'function') r.catch(fail);
+      } catch { fail(); }
+    };
+    document.addEventListener('pointerlockerror', () => { if (pending) { pending = null; message('마우스 잠금을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); } });
+    document.addEventListener('pointerlockchange', () => {
+      if (locked()) {
+        if (pending === 'start') beginRound();
+        else if (pending === 'resume' && state === 'paused') { state = 'playing'; root.dataset.state = state; show(null); }
+        pending = null;
+        lastFrame = performance.now();
+      } else if (state === 'playing') {
+        // Esc (or the window losing focus) releases the mouse: pause, and the clock and the target stop with it.
+        state = 'paused'; root.dataset.state = state; show('paused');
+        q<HTMLButtonElement>('[data-hs-resume]').focus({ preventScroll: true });
+      }
+    });
+    // Bring the whole game area into view when a round starts (it is a response to the click, not an auto-scroll).
+    const fit = () => { const r = stage.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) stage.scrollIntoView({ block: 'center' }); };
+    q<HTMLButtonElement>('[data-hs-start]').addEventListener('click', () => { fit(); lock('start'); });
+    q<HTMLButtonElement>('[data-hs-resume]').addEventListener('click', () => lock('resume'));
+    q<HTMLButtonElement>('[data-hs-restart]').addEventListener('click', () => { fit(); lock('start'); });
+
+    // ── Round ──
+    const beginRound = () => {
+      yaw = 0; pitch = 0; elapsed = 0; kills = 0; shots = 0; recorded = false; target = null; effects = []; lastSide = 0;
+      nextSpawnAt = C.RESPAWN_DELAY_MS;
+      state = 'playing'; root.dataset.state = state;
+      show(null);
+      paintHud();
+    };
+    // Start screen: the best for the current rule first, other rules' bests after it, then the recent rounds.
+    const paintRecords = () => {
+      const recs = loadRecords();
+      const here = ruleKey({ exposureMs: C.TARGET_EXPOSURE_MS, roundMs: C.ROUND_MS });
+      bestEl.replaceChildren();
+      const line = (label: string, r: Run | undefined, main: boolean) => {
+        const p = document.createElement('p');
+        p.className = main ? 'hs-best-main' : 'hs-best-other';
+        const l = document.createElement('span'); l.textContent = label;
+        const v = document.createElement('b'); v.textContent = r ? `${r.kills}처치` : '기록 없음';
+        p.append(l, v);
+        if (r) { const m = document.createElement('small'); m.textContent = `명중률 ${pct(r)}, ${when(r.at)}`; p.append(m); }
+        bestEl.append(p);
+      };
+      line(`개인 최고 (노출 ${sec(C.TARGET_EXPOSURE_MS)}, ${sec(C.ROUND_MS)})`, recs.best[here], true);
+      Object.entries(recs.best).filter(([k]) => k !== here).forEach(([, r]) => line(`노출 ${sec(r.exposureMs)}, ${sec(r.roundMs)} 기록 (따로 비교)`, r, false));
+      recentBody.replaceChildren(...recs.recent.map((r) => {
+        const tr = document.createElement('tr');
+        if (ruleKey(r) !== here) tr.className = 'other';
+        [when(r.at), `${r.kills}`, `${r.shots}`, pct(r), sec(r.exposureMs)].forEach((text, i) => {
+          const td = document.createElement('td'); td.textContent = text; if (i) td.className = 'num'; tr.append(td);
+        });
+        return tr;
+      }));
+      recentBox.hidden = recs.recent.length === 0;
+    };
+    // Only a round whose clock reached the end comes here, and it writes once.
+    const recordRound = () => {
+      if (recorded) return;
+      recorded = true;
+      const run: Run = { at: new Date().toISOString(), kills, shots, accuracy: shots > 0 ? kills / shots : 0, exposureMs: C.TARGET_EXPOSURE_MS, roundMs: C.ROUND_MS };
+      const recs = loadRecords();
+      const prev = recs.best[ruleKey(run)];
+      recs.recent = [run, ...recs.recent].slice(0, C.RECENT_RECORDS);
+      if (!prev || run.kills > prev.kills) recs.best[ruleKey(run)] = run;
+      const saved = saveRecords(recs);
+      const label = !prev ? '첫 기록' : run.kills > prev.kills ? '신기록' : '';
+      badgeEl.textContent = label; badgeEl.hidden = !label; badgeEl.dataset.kind = label === '신기록' ? 'new' : 'first';
+      statsEl.textContent = `발사 ${shots}발, 헤드샷 명중률 ${pct(run)}`;
+      prevEl.textContent = prev ? `종전 최고 ${prev.kills}처치 (${when(prev.at)})` : '종전 최고 없음';
+      saveMsg.textContent = saved ? '' : '이 브라우저에서는 기록을 저장할 수 없습니다.';
+      paintRecords();
+    };
+    const endRound = () => {
+      state = 'over'; root.dataset.state = state; target = null;
+      finalEl.textContent = String(kills);
+      recordRound();
+      show('over');
+      if (locked()) document.exitPointerLock();
+      q<HTMLButtonElement>('[data-hs-restart]').focus({ preventScroll: true });
+    };
+    const spawn = () => {
+      // Left or right of the START direction (yaw 0), never of the current view, so following one target does not
+      // push the next one further round. A side is not used more than twice running.
+      let side = Math.random() < .5 ? -1 : 1;
+      if (lastSide !== 0 && Math.abs(lastSide) >= 2 && Math.sign(lastSide) === side) side = -side;
+      lastSide = Math.sign(lastSide) === side ? lastSide + side : side;
+      const a = rand(C.SPAWN_MIN_DEG, C.SPAWN_MAX_DEG) * side * DEG;
+      const d = rand(C.SPAWN_MIN_DIST, C.SPAWN_MAX_DIST);
+      const x = Math.sin(a) * d, z = Math.cos(a) * d;
+      const kind = C.KINDS[Math.floor(Math.random() * C.KINDS.length)]!;
+      target = { kind, x, z, dx: -x / d, dz: -z / d, bornAt: elapsed };
+    };
+    const targetPos = (t: Target) => {
+      const walked = C.APPROACH_SPEED * (elapsed - t.bornAt) / 1000;
+      return { x: t.x + t.dx * walked, z: t.z + t.dz * walked };
+    };
+    const update = () => {
+      if (elapsed >= C.ROUND_MS) { elapsed = C.ROUND_MS; endRound(); return; }
+      if (target && elapsed - target.bornAt >= C.TARGET_EXPOSURE_MS) { target = null; nextSpawnAt = elapsed + C.RESPAWN_DELAY_MS; }
+      if (!target && elapsed >= nextSpawnAt) spawn();
+    };
+
+    // ── Camera ──
+    const focal = () => (H / 2) / Math.tan((C.FOV_DEG * DEG) / 2);
+    const project = (x: number, y: number, z: number) => {
+      const rx = x, ry = y - C.EYE_HEIGHT, rz = z;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = rx * cy - rz * sy, z1 = rx * sy + rz * cy;
+      const y2 = ry * cp - z1 * sp, z2 = ry * sp + z1 * cp;
+      const f = focal();
+      return { x: W / 2 + (x1 / z2) * f, y: H / 2 - (y2 / z2) * f, z: z2, s: f / z2 };
+    };
+    // The parts of the current target on screen: head circle and body box (same numbers for drawing and for hits).
+    const parts = (t: Target) => {
+      const p = targetPos(t), k = t.kind;
+      const head = project(p.x, k.height - k.headRadius, p.z);
+      const neck = project(p.x, k.height - k.headRadius * 2, p.z);
+      const feet = project(p.x, 0, p.z);
+      if (head.z < .3 || feet.z < .3) return null;
+      const half = (k.bodyWidth / 2) * feet.s;
+      return { head: { x: head.x, y: head.y, r: k.headRadius * head.s }, body: { x: feet.x - half, y: neck.y, w: half * 2, h: feet.y - neck.y }, world: { x: p.x, y: k.height - k.headRadius, z: p.z } };
+    };
+
+    // ── Input: one shot per left press, only while playing with the mouse locked. ──
+    document.addEventListener('mousemove', (e) => {
+      if (state !== 'playing' || !locked()) return;
+      const k = C.BASE_SENSITIVITY_DEG_PER_PX * settings.sens * DEG;
+      yaw += e.movementX * k;
+      pitch = clamp(pitch - e.movementY * k, -C.PITCH_LIMIT_DEG * DEG, C.PITCH_LIMIT_DEG * DEG);
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || state !== 'playing' || !locked()) return;
+      e.preventDefault();
+      // Every shot counts and is felt (sound and the crosshair kick), wherever it lands.
+      const now = performance.now();
+      shots += 1;
+      shotAt = now;
+      const pt = target && parts(target);
+      if (pt && Math.hypot(pt.head.x - W / 2, pt.head.y - H / 2) <= pt.head.r) {
+        kills += 1; paintHud();
+        effects.push({ type: 'head', at: now, ...pt.world });
+        flashAt = now;
+        playHeadshot();
+        target = null;
+        nextSpawnAt = elapsed + C.RESPAWN_DELAY_MS;
+        return;
+      }
+      playShot();
+      if (pt && W / 2 >= pt.body.x && W / 2 <= pt.body.x + pt.body.w && H / 2 >= pt.body.y && H / 2 <= pt.body.y + pt.body.h) {
+        effects.push({ type: 'body', at: now });
+      }
+    });
+
+    // ── Drawing ──
+    const resize = () => {
+      const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+      W = r.width; H = r.height;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    new ResizeObserver(resize).observe(stage);
+    resize();
+
+    const line3 = (a: [number, number, number], b: [number, number, number]) => {
+      // Clip a world segment against the near plane, then draw it.
+      let pa = project(...a), pb = project(...b);
+      const near = .2;
+      if (pa.z < near && pb.z < near) return;
+      if (pa.z < near || pb.z < near) {
+        const t = (near - pa.z) / (pb.z - pa.z);
+        const m: [number, number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        const pm = project(...m);
+        if (pa.z < near) pa = pm; else pb = pm;
+      }
+      g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y);
+    };
+    const drawWorld = () => {
+      const horizon = H / 2 + Math.tan(pitch) * focal();
+      const sky = g.createLinearGradient(0, horizon - H, 0, horizon);
+      sky.addColorStop(0, '#04050A'); sky.addColorStop(1, '#141A2A');
+      g.fillStyle = sky; g.fillRect(0, 0, W, Math.max(0, horizon));
+      const ground = g.createLinearGradient(0, horizon, 0, horizon + H);
+      ground.addColorStop(0, '#11131A'); ground.addColorStop(1, '#07080B');
+      g.fillStyle = ground; g.fillRect(0, Math.max(0, horizon), W, H);
+      // Floor grid, 2 m squares.
+      g.beginPath();
+      for (let k = -40; k <= 40; k += 2) { line3([k, 0, -40], [k, 0, 40]); line3([-40, 0, k], [40, 0, k]); }
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.stroke();
+      // Posts on a ring every 15°, so turning is felt; the one straight ahead of the start is cyan.
+      for (let deg = 0; deg < 360; deg += 15) {
+        const a = deg * DEG, x = Math.sin(a) * 30, z = Math.cos(a) * 30;
+        const top = project(x, 3, z), bottom = project(x, 0, z);
+        if (top.z < .3) continue;
+        g.strokeStyle = deg === 0 ? 'rgba(64,228,222,.75)' : 'rgba(255,255,255,.16)';
+        g.lineWidth = Math.max(1, .18 * top.s);
+        g.beginPath(); g.moveTo(top.x, top.y); g.lineTo(bottom.x, bottom.y); g.stroke();
+      }
+    };
+    const roundRect = (x: number, y: number, w: number, h: number, r: number) => {
+      g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
+    };
+    const drawTarget = (t: Target) => {
+      const pt = parts(t);
+      if (!pt) return;
+      const age = elapsed - t.bornAt;
+      g.save();
+      g.globalAlpha = clamp(age / 70, 0, 1);
+      const { head, body } = pt;
+      // Shadow, body, head.
+      g.fillStyle = 'rgba(0,0,0,.45)';
+      g.beginPath(); g.ellipse(body.x + body.w / 2, body.y + body.h, body.w * .6, body.w * .14, 0, 0, Math.PI * 2); g.fill();
+      roundRect(body.x, body.y + head.r * .15, body.w, body.h - head.r * .15, Math.min(body.w / 2, head.r * 1.2));
+      g.fillStyle = '#3B4256'; g.fill();
+      g.lineWidth = Math.max(1, head.r * .08); g.strokeStyle = '#596381'; g.stroke();
+      g.beginPath(); g.arc(head.x, head.y, head.r, 0, Math.PI * 2);
+      g.fillStyle = '#FFC660'; g.fill();
+      g.strokeStyle = '#FFE2A8'; g.stroke();
+      // Eyes, so the head reads as a face.
+      g.fillStyle = '#1A1A1F';
+      [-1, 1].forEach((s) => { g.beginPath(); g.arc(head.x + s * head.r * .36, head.y - head.r * .08, Math.max(1.2, head.r * .14), 0, Math.PI * 2); g.fill(); });
+      // Time left, as a thin arc above the head.
+      const left = 1 - clamp(age / C.TARGET_EXPOSURE_MS, 0, 1);
+      g.beginPath(); g.arc(head.x, head.y, head.r * 1.45, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1.5, head.r * .1); g.stroke();
+      g.restore();
+    };
+    const drawEffects = (now: number) => {
+      effects = effects.filter((e) => now - e.at < 600);
+      for (const e of effects) {
+        const t = (now - e.at) / 1000;
+        if (e.type === 'head' && e.x !== undefined) {
+          const p = project(e.x, e.y!, e.z!);
+          if (p.z < .3) continue;
+          const r0 = .25 * p.s, k = clamp(t / .35, 0, 1);
+          g.beginPath(); g.arc(p.x, p.y, r0 + k * 46, 0, Math.PI * 2);
+          g.strokeStyle = `rgba(255,198,96,${(1 - k).toFixed(3)})`; g.lineWidth = 3; g.stroke();
+          g.beginPath(); g.arc(p.x, p.y, r0 * (1 - k * .6), 0, Math.PI * 2);
+          g.fillStyle = `rgba(255,236,190,${(0.85 * (1 - k)).toFixed(3)})`; g.fill();
+          g.font = '800 22px Inter, sans-serif'; g.textAlign = 'center';
+          g.fillStyle = `rgba(255,255,255,${(1 - clamp(t / .6, 0, 1)).toFixed(3)})`;
+          g.fillText('헤드샷 +1', p.x, p.y - r0 - 18 - t * 40);
+        } else if (e.type === 'body') {
+          const a = 1 - clamp(t / .45, 0, 1);
+          g.font = '700 15px Inter, sans-serif'; g.textAlign = 'center';
+          g.fillStyle = `rgba(200,200,210,${a.toFixed(3)})`;
+          g.fillText('몸통 · 0킬', W / 2, H / 2 + 34);
+        }
+      }
+    };
+    // Crosshair: the centre dot and the aim never move. On each shot the four outer ticks open a few pixels and close
+    // again within ~0.1 s; a headshot adds a gold X marker that outlasts the kick.
+    const KICK_MS = 110, MARK_MS = 240;
+    const drawCrosshair = (now: number) => {
+      const cx = W / 2, cy = H / 2;
+      const kick = clamp(1 - (now - shotAt) / KICK_MS, 0, 1);
+      const gap = 4 + kick * kick * 6, len = 7;
+      g.lineCap = 'round';
+      const arms = (color: string, width: number) => {
+        g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+        g.moveTo(cx - gap - len, cy); g.lineTo(cx - gap, cy); g.moveTo(cx + gap, cy); g.lineTo(cx + gap + len, cy);
+        g.moveTo(cx, cy - gap - len); g.lineTo(cx, cy - gap); g.moveTo(cx, cy + gap); g.lineTo(cx, cy + gap + len); g.stroke();
+      };
+      arms('rgba(0,0,0,.8)', 4); arms('#FFFFFF', 2);
+      g.beginPath(); g.arc(cx, cy, 1.6, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
+      g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke();
+      const m = now - flashAt;
+      if (m < MARK_MS) {
+        const a = 1 - Math.pow(m / MARK_MS, 2);
+        const x = (color: string, width: number) => {
+          g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { g.moveTo(cx + sx! * 9, cy + sy! * 9); g.lineTo(cx + sx! * 19, cy + sy! * 19); });
+          g.stroke();
+        };
+        g.globalAlpha = a; x('rgba(0,0,0,.85)', 5.5); x('#FFC660', 3); g.globalAlpha = 1;
+      }
+    };
+    const paintHud = () => {
+      timeEl.textContent = (Math.max(0, C.ROUND_MS - elapsed) / 1000).toFixed(1);
+      killsEl.textContent = String(kills);
+    };
+
+    const frame = (now: number) => {
+      const dt = Math.min(250, Math.max(0, now - lastFrame));
+      lastFrame = now;
+      if (state === 'playing') { elapsed += dt; update(); paintHud(); }
+      g.clearRect(0, 0, W, H);
+      drawWorld();
+      if (target && state !== 'over') drawTarget(target);
+      drawEffects(now);
+      if (state === 'playing' || state === 'paused') drawCrosshair(now);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    root.dataset.state = state;
+    paintRecords();
+    show('ready');
+
+    // Local check hook: only with #hs-test in the address (read-only view of the round).
+    if (location.hash === '#hs-test') {
+      (window as unknown as { __hs: unknown }).__hs = {
+        get: () => {
+          const t = target && targetPos(target);
+          const k = target?.kind;
+          return {
+            state, kills, shots, elapsed, yaw, pitch, sens: settings.sens, volume: settings.volume, exposureMs: C.TARGET_EXPOSURE_MS,
+            kick: clamp(1 - (performance.now() - shotAt) / KICK_MS, 0, 1),
+            target: t && k ? { kind: k.id, bornAt: target!.bornAt, headYaw: Math.atan2(t.x, t.z), headPitch: Math.atan2(k.height - k.headRadius - C.EYE_HEIGHT, Math.hypot(t.x, t.z)),
+              bodyPitch: Math.atan2(k.height * .45 - C.EYE_HEIGHT, Math.hypot(t.x, t.z)), startAngleDeg: Math.atan2(target!.x, target!.z) / DEG } : null,
+            radPerPx: C.BASE_SENSITIVITY_DEG_PER_PX * settings.sens * DEG,
+          };
+        },
+      };
+    }
+  });
+</script>
+
+<style>
+  .hs { display: grid; gap: .8rem; }
+  /* As large as the window allows: 16:9, but never taller than the screen under the header. */
+  .hs-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100svh - 5.5rem); min-height: 22rem; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #04050A; user-select: none; }
+  .hs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hs[data-state='playing'] .hs-stage { cursor: none; }
+  .hs-hud { position: absolute; top: .9rem; left: 50%; display: flex; gap: 1.4rem; translate: -50% 0; padding: .45rem 1.1rem; border-radius: 999px; background: rgba(0, 0, 0, .66); color: var(--muted); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; pointer-events: none; }
+  .hs-hud[hidden] { display: none; }
+  .hs-hud b { color: var(--text); font-size: 1.2rem; }
+  .hs-panel { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgba(4, 5, 10, .72); }
+  .hs-panel[hidden] { display: none; }
+  .hs-card { display: grid; gap: .9rem; width: min(100%, 34rem); padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: #0D0F15; }
+  .hs-card h2 { margin: 0; font: 800 1.7rem/1.15 var(--display); letter-spacing: -.03em; }
+  .hs-sub, .hs-msg, .hs-touch { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .hs-msg:empty { display: none; }
+  .hs-msg { color: #F5C451; }
+  .hs-rules { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; color: var(--muted); line-height: 1.5; }
+  .hs-rules b { color: #FFC660; }
+  .hs-go { justify-self: start; }
+  .hs-settings { display: grid; gap: .7rem; padding: .8rem 0; border-block: 1px solid var(--line); }
+  .hs-set { display: grid; gap: .3rem; }
+  .hs-set label { font: 700 .92rem var(--body); }
+  .hs-set-row { display: flex; align-items: center; gap: .7rem; }
+  .hs-set-row input[type='range'] { flex: 1; min-width: 0; accent-color: #40E4DE; }
+  .hs-help { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+  .hs-num { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: .9rem; }
+  .hs-num input { width: 4.6rem; min-height: 2.2rem; padding: 0 .5rem; border: 1px solid var(--line-strong); border-radius: 8px; background: #000; color: var(--text); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; text-align: right; }
+  .hs-vol-out { min-width: 3.6rem; color: var(--text); font: 600 .95rem var(--body); font-variant-numeric: tabular-nums; text-align: right; }
+  .hs-listen { min-height: 2.2rem; padding: 0 .8rem; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text); font: 600 .88rem var(--body); cursor: pointer; white-space: nowrap; }
+  .hs-listen:hover, .hs-listen:focus-visible { border-color: var(--text); }
+  .hs-result { justify-items: center; text-align: center; }
+  .hs-result .hs-go { justify-self: center; }
+  .hs-final { display: grid; gap: .1rem; margin: 0; }
+  .hs-final span { color: var(--muted); font-weight: 600; }
+  .hs-final b { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .hs-badge { margin: 0; padding: .2rem .8rem; border-radius: 999px; background: #FFC660; color: #000; font: 800 .95rem var(--body); }
+  .hs-badge[data-kind='first'] { background: var(--text); }
+  .hs-badge[hidden] { display: none; }
+  .hs-stats { margin: 0; color: var(--text); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; }
+  .hs-prev { margin: 0; color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
+  .hs-rec { display: grid; gap: .5rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+  .hs-rec-best { display: grid; gap: .3rem; }
+  /* The record lines and rows are built by the script, so their selectors are :global (scoped styles would miss them). */
+  .hs-rec-best :global(p) { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .6rem; margin: 0; color: var(--muted); font-size: .9rem; }
+  .hs-rec-best :global(b) { color: var(--text); font: 800 1.15rem var(--body); font-variant-numeric: tabular-nums; }
+  .hs-rec-best :global(.hs-best-other b) { font-size: 1rem; color: var(--muted); }
+  .hs-rec-best :global(small) { font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .hs-recent-scroll { max-height: 8rem; overflow: auto; }
+  .hs-recent summary { min-height: 2.2rem; display: flex; align-items: center; cursor: pointer; color: var(--muted); font: 700 .9rem var(--body); }
+  .hs-recent summary:hover, .hs-recent summary:focus-visible { color: var(--text); }
+  .hs-recent-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .hs-recent-table th { position: sticky; top: 0; background: #0D0F15; padding: .3rem 0; border-bottom: 1px solid var(--line-strong); color: var(--muted); font-weight: 600; text-align: left; }
+  .hs-recent-table :global(td) { padding: .3rem 0; border-bottom: 1px solid var(--line); }
+  .hs-recent-table .num, .hs-recent-table :global(td.num) { padding-left: .6rem; text-align: right; }
+  .hs-recent-table :global(tr.other td) { color: var(--muted); }
+  .hs-foot { margin: 0; color: var(--muted); font-size: .85rem; }
+</style>
