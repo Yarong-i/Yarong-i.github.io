@@ -39,5 +39,19 @@ export const HEADSHOT = {
   ],
 } as const;
 
+/** The creator's own record, shown as a challenge. Kept apart from personal records (never written into them) and only
+ *  compared when the round length and exposure time are the ones it was set under. Kills decide; accuracy is shown
+ *  for reference. */
+export const CREATOR_RECORD = { name: '야롱', kills: 27, accuracy: 0.509, roundMs: 30_000, exposureMs: 700 } as const;
+
+/** The result line against the creator, or null when the current rule differs from the record's rule. */
+export function creatorVerdict(kills: number, rule: { roundMs: number; exposureMs: number }): string | null {
+  const c = CREATOR_RECORD;
+  if (rule.roundMs !== c.roundMs || rule.exposureMs !== c.exposureMs) return null;
+  if (kills < c.kills) return `제작자를 이기기까지 ${c.kills + 1 - kills}킬`;
+  if (kills === c.kills) return '제작자와 동점!';
+  return '제작자를 이겼어요!';
+}
+
 export const HEADSHOT_SETTINGS_KEY = 'yarong:headshot-settings';
 export const HEADSHOT_RECORDS_KEY = 'yarong:headshot-records';

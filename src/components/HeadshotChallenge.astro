@@ -4,7 +4,9 @@
 // little closer and leaves after TARGET_EXPOSURE_MS. Only a head hit counts. Every tuning value lives in
 // src/utils/headshot-config.ts. Settings (sensitivity, volume) and personal records (finished rounds only) are kept in
 // this browser only; records are compared only with records made under the same exposure time and round length.
-import { HEADSHOT as C } from '../utils/headshot-config';
+import { HEADSHOT as C, CREATOR_RECORD as CR } from '../utils/headshot-config';
+// The creator challenge appears only while the game runs under the rule the record was set with.
+const creatorOn = CR.roundMs === C.ROUND_MS && CR.exposureMs === C.TARGET_EXPOSURE_MS;
 ---
 <div class="hs" data-hs>
   <div class="hs-stage" data-hs-stage>
@@ -30,7 +32,7 @@ import { HEADSHOT as C } from '../utils/headshot-config';
                 <input id="hs-sens-range" aria-describedby="hs-sens-help" type="range" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT} data-hs-sens-range />
                 <span class="hs-num"><input type="number" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT.toFixed(2)} inputmode="decimal" aria-label="마우스 감도 배율" data-hs-sens-num />배</span>
               </div>
-              <p class="hs-help" id="hs-sens-help">무선 마우스에서 시점이 끊긴다면 마우스 설정에서 폴링레이트를 낮춰 보세요. 테스트 환경에서는 8000Hz에서 끊김이 재현됐습니다.</p>
+              <p class="hs-help" id="hs-sens-help">일부 무선 마우스에서 8000Hz 사용 시 시점이 끊길 수 있습니다. 끊김이 느껴지면 폴링레이트를 1000Hz로 낮춰 주세요.</p>
             </div>
             <div class="hs-set">
               <label for="hs-vol-range">효과음 음량</label>
@@ -42,6 +44,12 @@ import { HEADSHOT as C } from '../utils/headshot-config';
             </div>
           </div>
         </div>
+        {creatorOn && (
+          <div class="hs-creator">
+            <p class="hs-creator-h">제작자 {CR.name}을 이겨보세요</p>
+            <p class="hs-creator-v">{CR.kills}킬 · 명중률 {(CR.accuracy * 100).toFixed(1)}%</p>
+          </div>
+        )}
         <button type="button" class="btn btn-primary hs-go" data-hs-start>게임 시작</button>
         <p class="hs-msg" data-hs-msg role="status"></p>
         <p class="hs-touch" data-hs-touch hidden>마우스가 연결된 데스크톱에서 플레이할 수 있습니다.</p>
@@ -73,6 +81,7 @@ import { HEADSHOT as C } from '../utils/headshot-config';
         <h2>끝</h2>
         <p class="hs-final"><span>이번 처치</span><b data-hs-final>0</b></p>
         <p class="hs-badge" data-hs-badge hidden></p>
+        <p class="hs-vs" data-hs-vs hidden></p>
         <p class="hs-stats" data-hs-stats></p>
         <p class="hs-prev" data-hs-prev></p>
         <p class="hs-msg" data-hs-save-msg></p>
@@ -86,7 +95,7 @@ import { HEADSHOT as C } from '../utils/headshot-config';
 </div>
 
 <script>
-  import { HEADSHOT as C, HEADSHOT_RECORDS_KEY, HEADSHOT_SETTINGS_KEY } from '../utils/headshot-config';
+  import { HEADSHOT as C, HEADSHOT_RECORDS_KEY, HEADSHOT_SETTINGS_KEY, CREATOR_RECORD, creatorVerdict } from '../utils/headshot-config';
 
   type State = 'ready' | 'playing' | 'paused' | 'over';
   type Kind = (typeof C.KINDS)[number];
@@ -205,6 +214,7 @@ import { HEADSHOT as C } from '../utils/headshot-config';
     const statsEl = q<HTMLElement>('[data-hs-stats]');
     const prevEl = q<HTMLElement>('[data-hs-prev]');
     const saveMsg = q<HTMLElement>('[data-hs-save-msg]');
+    const vsEl = q<HTMLElement>('[data-hs-vs]');
 
     // ── State. One loop and one set of listeners for the page's life: a restart only resets these values. ──
     let state: State = 'ready';
@@ -343,6 +353,10 @@ import { HEADSHOT as C } from '../utils/headshot-config';
     const endRound = () => {
       state = 'over'; root.dataset.state = state; target = null;
       finalEl.textContent = String(kills);
+      // Against the creator: kills decide (accuracy is shown for reference on the start screen).
+      const vs = creatorVerdict(kills, { roundMs: C.ROUND_MS, exposureMs: C.TARGET_EXPOSURE_MS });
+      vsEl.textContent = vs ?? ''; vsEl.hidden = !vs;
+      vsEl.dataset.kind = !vs ? '' : kills > CREATOR_RECORD.kills ? 'win' : kills === CREATOR_RECORD.kills ? 'tie' : 'chase';
       recordRound();
       show('over');
       if (locked()) document.exitPointerLock();
@@ -619,6 +633,12 @@ import { HEADSHOT as C } from '../utils/headshot-config';
   .hs-final { display: grid; gap: .1rem; margin: 0; }
   .hs-final span { color: var(--muted); font-weight: 600; }
   .hs-final b { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .hs-creator { display: grid; gap: .1rem; padding: .7rem .9rem; border: 1px solid rgba(255, 198, 96, .45); border-radius: 12px; background: rgba(255, 198, 96, .06); }
+  .hs-creator-h { margin: 0; color: var(--text); font: 700 .95rem var(--body); }
+  .hs-creator-v { margin: 0; color: #FFC660; font: 800 1.25rem var(--body); font-variant-numeric: tabular-nums; }
+  .hs-vs { margin: 0; color: var(--text); font: 800 1.15rem var(--body); }
+  .hs-vs[hidden] { display: none; }
+  .hs-vs[data-kind='win'] { color: #FFC660; }
   .hs-badge { margin: 0; padding: .2rem .8rem; border-radius: 999px; background: #FFC660; color: #000; font: 800 .95rem var(--body); }
   .hs-badge[data-kind='first'] { background: var(--text); }
   .hs-badge[hidden] { display: none; }
