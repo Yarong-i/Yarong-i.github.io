@@ -1,0 +1,859 @@
+---
+// 사운드 플레이: a desktop listening game. One footstep is played from a random direction between -50° and +50°
+// (left/right only, same height and distance every time); the player turns the view with the mouse (pointer lock)
+// and left-clicks once where they think it came from. Every tuning value and the scoring live in
+// src/utils/sound-play-config.ts. Nothing on screen shows where the sound is until the click.
+import { SOUND_PLAY as C, SOUND_CREDIT as SC, SOUND_PLAY_CREATOR_RECORD as CR, SOUND_MODES } from '../utils/sound-play-config';
+---
+<div class="sp" data-sp>
+  <div class="sp-stage" data-sp-stage>
+    <canvas class="sp-canvas" data-sp-canvas role="img" aria-label="사운드 플레이 게임 화면"></canvas>
+    <div class="sp-hud" data-sp-hud hidden>
+      <span>문제 <b data-sp-index>1</b> / {C.QUESTIONS}</span>
+      <span class="sp-hud-hint"><span data-sp-mode-now>스테레오</span> · Esc 일시정지</span>
+    </div>
+    <p class="sp-early" data-sp-early hidden>소리가 나오기 전 클릭은 답으로 치지 않습니다</p>
+    <div class="sp-reveal" data-sp-reveal hidden aria-live="polite">
+      <p class="sp-reveal-main"><span>오차 <b data-sp-r-err></b></span><span>응답 <b data-sp-r-time></b></span><span class="sp-reveal-score"><b data-sp-r-score></b>점</span></p>
+      <p class="sp-reveal-sub" data-sp-r-sub></p>
+    </div>
+
+    <div class="sp-panel" data-sp-panel="ready">
+      <div class="sp-card">
+        <h2>사운드 플레이</h2>
+        <ul class="sp-rules">
+          <li>발소리가 <b>한 번</b> 납니다. 들린 방향으로 시점을 돌려 <b>왼쪽 클릭</b>하세요.</li>
+          <li>정면 기준 왼쪽 {Math.abs(C.ANGLE_MIN_DEG)}°부터 오른쪽 {C.ANGLE_MAX_DEG}° 사이, 좌우 방향만 바뀝니다. {C.QUESTIONS}문제, 문제당 100점.</li>
+          <li>각도 오차가 작을수록 점수가 높고, 빨리 맞히면 속도 점수가 더해집니다. 속도 점수는 오차 {C.SPEED_WEIGHT_FULL_DEG}°까지 모두 받고 {C.SPEED_WEIGHT_ZERO_DEG}°에 가까울수록 줄어들며, 오차 {C.SPEED_WEIGHT_ZERO_DEG}° 이상은 0점입니다. 제한 시간은 없습니다.</li>
+          <li>헤드폰(스테레오)을 쓰고, 아래 듣기 버튼으로 좌우가 맞게 들리는지 먼저 확인하세요. Esc를 누르면 일시정지합니다.</li>
+        </ul>
+        <div data-sp-slot>
+          <div class="sp-settings" data-sp-settings>
+            <div class="sp-set">
+              <label for="sp-sens-range">마우스 감도</label>
+              <div class="sp-set-row">
+                <input id="sp-sens-range" aria-describedby="sp-sens-help" type="range" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT} data-sp-sens-range />
+                <span class="sp-num"><input type="number" min={C.SENSITIVITY_MIN} max={C.SENSITIVITY_MAX} step="0.01" value={C.SENSITIVITY_DEFAULT.toFixed(2)} inputmode="decimal" aria-label="마우스 감도 배율" data-sp-sens-num />배</span>
+              </div>
+              <p class="sp-help" id="sp-sens-help">헤드샷 챌린지와 같은 감도 기준입니다. 처음에는 헤드샷 챌린지 감도를 가져오고, 이후에는 따로 저장됩니다.</p>
+            </div>
+            <div class="sp-set">
+              <label for="sp-vol-range">발소리 음량</label>
+              <div class="sp-set-row">
+                <input id="sp-vol-range" type="range" min="0" max="100" step="1" value={C.VOLUME_DEFAULT} data-sp-vol-range />
+                <output class="sp-vol-out" for="sp-vol-range" data-sp-vol-out>{C.VOLUME_DEFAULT}%</output>
+              </div>
+            </div>
+            <fieldset class="sp-set sp-mode" data-sp-mode>
+              <legend>소리 방식</legend>
+              <div class="sp-seg">
+                {SOUND_MODES.map((m) => (
+                  <label><input type="radio" name="sp-mode" value={m} checked={m === 'stereo'} data-sp-mode-input /><span>{m === 'stereo' ? '스테레오 패닝' : 'HRTF 공간 음향'}</span></label>
+                ))}
+              </div>
+              <p class="sp-help" data-sp-mode-help>게임에 쓰는 방식입니다. 기록은 방식별로 따로 남습니다. HRTF는 헤드폰에서만 제대로 들립니다.</p>
+            </fieldset>
+            <div class="sp-set">
+              <span class="sp-set-h" id="sp-test-h">소리 테스트</span>
+              <div class="sp-listen-row" role="group" aria-labelledby="sp-test-h">
+                <button type="button" class="sp-listen" data-sp-listen={-C.LISTEN_SIDE_DEG} disabled>왼쪽 듣기</button>
+                <button type="button" class="sp-listen" data-sp-listen="0" disabled>정면 듣기</button>
+                <button type="button" class="sp-listen" data-sp-listen={C.LISTEN_SIDE_DEG} disabled>오른쪽 듣기</button>
+              </div>
+              <p class="sp-help" data-sp-now aria-live="polite">선택한 소리 방식으로 왼쪽 {C.LISTEN_SIDE_DEG}°, 정면, 오른쪽 {C.LISTEN_SIDE_DEG}°에서 발소리를 냅니다.</p>
+            </div>
+          </div>
+        </div>
+        {CR && (
+          <div class="sp-creator">
+            <p class="sp-creator-h">제작자 {CR.name}을 이겨보세요 ({CR.mode === 'stereo' ? '스테레오' : 'HRTF'})</p>
+            <p class="sp-creator-v">{CR.score.toFixed(1)}점</p>
+          </div>
+        )}
+        <button type="button" class="btn btn-primary sp-go" data-sp-start disabled>게임 시작</button>
+        <p class="sp-msg" data-sp-msg role="status"></p>
+        <p class="sp-touch" data-sp-touch hidden>마우스가 연결된 데스크톱에서 헤드폰을 쓰고 플레이할 수 있습니다.</p>
+        <div data-sp-recslot>
+          <section class="sp-rec" aria-label="내 기록" data-sp-rec>
+            <div class="sp-rec-best" data-sp-best></div>
+            <details class="sp-recent" data-sp-recent-box hidden>
+              <summary>최근 기록 (방식별 {C.RECENT_RECORDS}판)</summary>
+              <div class="sp-recent-scroll"><table class="sp-table">
+                <thead><tr><th scope="col">날짜·시각</th><th scope="col">방식</th><th scope="col" class="num">점수</th><th scope="col" class="num">평균 오차</th><th scope="col" class="num">평균 응답</th></tr></thead>
+                <tbody data-sp-recent></tbody>
+              </table></div>
+            </details>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="sp-panel" data-sp-panel="paused" hidden>
+      <div class="sp-card">
+        <h2>일시정지</h2>
+        <p class="sp-sub" data-sp-pause-note></p>
+        <div data-sp-slot></div>
+        <button type="button" class="btn btn-primary sp-go" data-sp-resume>계속하기</button>
+        <p class="sp-msg" data-sp-msg role="status"></p>
+      </div>
+    </div>
+
+    <div class="sp-panel" data-sp-panel="over" hidden>
+      <div class="sp-card sp-result">
+        <h2>결과</h2>
+        <p class="sp-final"><b data-sp-final>0.0</b><span>/ 100점</span></p>
+        <p class="sp-badge" data-sp-badge hidden></p>
+        <p class="sp-vs" data-sp-vs hidden></p>
+        <p class="sp-stats" data-sp-stats></p>
+        <div class="sp-q-scroll"><table class="sp-table sp-q">
+          <thead><tr><th scope="col">문제</th><th scope="col" class="num">정답</th><th scope="col" class="num">선택</th><th scope="col" class="num">오차</th><th scope="col" class="num">시간</th><th scope="col" class="num">점수</th></tr></thead>
+          <tbody data-sp-qrows></tbody>
+        </table></div>
+        <p class="sp-prev" data-sp-prev></p>
+        <p class="sp-msg" data-sp-save-msg></p>
+        <button type="button" class="btn btn-primary sp-go" data-sp-restart>다시 시작</button>
+        <p class="sp-msg" data-sp-msg role="status"></p>
+        <div data-sp-recslot></div>
+      </div>
+    </div>
+  </div>
+  <p class="sp-foot">설정과 기록은 이 브라우저에만 저장되며, {C.QUESTIONS}문제를 모두 끝낸 판만 기록합니다.
+    발소리: <a class="text-link" href={SC.url} rel="noopener" target="_blank">{SC.title}</a> by {SC.author}, <a class="text-link" href={SC.licenseUrl} rel="noopener" target="_blank">{SC.license}</a> ({SC.note}).</p>
+  <noscript><p class="sp-foot">사운드 플레이는 자바스크립트가 켜져 있어야 작동합니다.</p></noscript>
+</div>
+
+<script>
+  import { SOUND_PLAY as C, SOUND_PLAY_SETTINGS_KEY, SOUND_PLAY_RECORDS_KEY, SOUND_PLAY_CREATOR_RECORD,
+    angleError, wrapDeg, panFor, hrtfPosition, scoreQuestion, mean, soundPlayRuleKey, soundPlayBaseKey, score1,
+    isSoundMode, SOUND_MODE_LABEL, type SoundMode } from '../utils/sound-play-config';
+  import { HEADSHOT_SETTINGS_KEY } from '../utils/headshot-config';
+
+  type State = 'ready' | 'playing' | 'paused' | 'over';
+  /** question: waiting for / listening to the footstep and the click. reveal: the answer is on screen. */
+  type Phase = 'question' | 'reveal';
+  interface Result { answer: number; chosen: number; error: number; timeMs: number; accuracy: number; speed: number; weight: number; score: number }
+
+  const DEG = Math.PI / 180;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+  const CREATOR = SOUND_PLAY_CREATOR_RECORD as null | { name: string; score: number; mode: SoundMode };
+
+  // ── Settings: kept per game in localStorage. On the very first visit the sensitivity is taken from 헤드샷 챌린지
+  // (if set there) and saved here at once, so the two games are independent from then on. ──
+  const settings = { sens: C.SENSITIVITY_DEFAULT as number, volume: C.VOLUME_DEFAULT as number, mode: 'stereo' as SoundMode };
+  const cleanSens = (v: number) => clamp(Math.round(v * 100) / 100, C.SENSITIVITY_MIN, C.SENSITIVITY_MAX);
+  const saveSettings = () => { try { localStorage.setItem(SOUND_PLAY_SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage unavailable */ } };
+  try {
+    const own = localStorage.getItem(SOUND_PLAY_SETTINGS_KEY);
+    if (own !== null) {
+      const saved = JSON.parse(own);
+      if (saved && Number.isFinite(saved.sens)) settings.sens = cleanSens(saved.sens);
+      if (saved && Number.isFinite(saved.volume)) settings.volume = clamp(Math.round(saved.volume), 0, 100);
+      if (saved && isSoundMode(saved.mode)) settings.mode = saved.mode;
+    } else {
+      const hs = JSON.parse(localStorage.getItem(HEADSHOT_SETTINGS_KEY) ?? 'null');
+      if (hs && Number.isFinite(hs.sens)) settings.sens = cleanSens(hs.sens);
+      saveSettings();
+    }
+  } catch { /* storage unavailable */ }
+
+  // ── Sound. The recording is fetched and decoded as the page loads (an OfflineAudioContext needs no click), so
+  // nothing is loaded during play. Every footstep is the same buffer through the same gain, then either a
+  // StereoPannerNode (stereo) or a PannerNode with the HRTF model on an arc around the listener (hrtf). ──
+  let audio: AudioContext | null = null;
+  let buffer: AudioBuffer | null = null;
+  const bufferReady: Promise<AudioBuffer> = fetch(C.SOUND_URL)
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+    .then((data) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
+    .then((b) => { buffer = b; return b; });
+  const ensureAudio = () => {
+    if (!audio) {
+      try { audio = new AudioContext({ latencyHint: 'interactive' }); hrtfLive = watchHrtf(audio); } catch { audio = null; }
+    }
+    if (audio?.state === 'suspended') void audio.resume();
+    return audio;
+  };
+  const level = (volume: number) => Math.pow(volume / 100, 2);
+  /** A browser loads its HRTF data in the background the first time it is used, and until then (measured: 0.2-1 s in
+   *  Chrome) an HRTF panner lets the sound through unplaced. So on the new context an inaudible 1 kHz tone is sent
+   *  through an HRTF panner hard right; once the left ear comes out clearly quieter than the right, HRTF is working.
+   *  No HRTF footstep is scheduled before that (the check gives up, and lets them play, after 5 s). */
+  let hrtfLive: Promise<void> | null = null;
+  let hrtfLiveReady = false;
+  let hrtfLiveMs = 0;
+  const watchHrtf = (ac: AudioContext) => new Promise<void>((done) => {
+    const t0 = performance.now();
+    const osc = ac.createOscillator();
+    osc.frequency.value = 1000;
+    const pn = ac.createPanner();
+    pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.rolloffFactor = 0;
+    pn.positionX.value = 1; pn.positionY.value = 0; pn.positionZ.value = 0;
+    const split = ac.createChannelSplitter(2), aL = ac.createAnalyser(), aR = ac.createAnalyser(), mute = ac.createGain();
+    mute.gain.value = 0;
+    osc.connect(pn); pn.connect(split); split.connect(aL, 0); split.connect(aR, 1); aL.connect(mute); aR.connect(mute); mute.connect(ac.destination);
+    osc.start();
+    const dL = new Float32Array(aL.fftSize), dR = new Float32Array(aR.fftSize);
+    const sum = (d: Float32Array) => { let e = 0; for (const x of d) e += x * x; return e; };
+    const id = window.setInterval(() => {
+      aL.getFloatTimeDomainData(dL); aR.getFloatTimeDomainData(dR);
+      const l = sum(dL), r = sum(dR);
+      if ((r > 1e-4 && r > l * 2) || performance.now() - t0 > 5000) {
+        clearInterval(id);
+        try { osc.stop(); } catch { /* stopped */ }
+        osc.disconnect(); pn.disconnect(); split.disconnect(); mute.disconnect();
+        hrtfLiveReady = true; hrtfLiveMs = performance.now() - t0;
+        done();
+      }
+    }, 30);
+  });
+  /** Resolves when footsteps of this method can be played in the live context. */
+  const methodReady = (mode: SoundMode): Promise<void> => (mode === 'hrtf' && hrtfLive ? hrtfLive : Promise.resolve());
+  /** Extra gain on the HRTF path so both methods are about equally loud (set by calibrate()). */
+  let hrtfGain = 1;
+  /** The one footstep graph, used for play and for the offline checks: buffer → gain (volume) → placement → output. */
+  const voice = (ac: BaseAudioContext, b: AudioBuffer, angleDeg: number, volume: number, mode: SoundMode) => {
+    const src = ac.createBufferSource();
+    src.buffer = b;
+    const gain = ac.createGain();
+    gain.gain.value = level(volume) * (mode === 'hrtf' ? hrtfGain : 1);
+    src.connect(gain);
+    if (mode === 'stereo') {
+      const pan = ac.createStereoPanner();
+      pan.pan.value = panFor(angleDeg);
+      gain.connect(pan); pan.connect(ac.destination);
+      return { src, gain, pan, panner: null };
+    }
+    // Distance attenuation off (rolloff 0): the radius and the height stay fixed and only the direction changes.
+    const panner = ac.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'linear';
+    panner.rolloffFactor = 0;
+    const p = hrtfPosition(angleDeg);
+    panner.positionX.value = p.x; panner.positionY.value = p.y; panner.positionZ.value = p.z;
+    gain.connect(panner); panner.connect(ac.destination);
+    return { src, gain, pan: null, panner };
+  };
+  /** Renders one footstep offline through voice() and returns the stereo output. */
+  const render = async (b: AudioBuffer, angleDeg: number, volume: number, mode: SoundMode) => {
+    const off = new OfflineAudioContext(2, b.length + Math.ceil(b.sampleRate * 0.05), b.sampleRate);
+    const v = voice(off, b, angleDeg, volume, mode);
+    v.src.start(0);
+    return { out: await off.startRendering(), v };
+  };
+  const energy = (o: AudioBuffer) => { let e = 0; for (let c = 0; c < o.numberOfChannels; c++) for (const x of o.getChannelData(c)) e += x * x; return e; };
+  const peakOf = (o: AudioBuffer) => { let p = 0; for (let c = 0; c < o.numberOfChannels; c++) for (const x of o.getChannelData(c)) p = Math.max(p, Math.abs(x)); return p; };
+  /** Seconds from the start of the output to the first sample in either ear within 30 dB of that output's peak. */
+  const outputOnset = (o: AudioBuffer) => {
+    const thr = peakOf(o) * 0.0316, L = o.getChannelData(0), R = o.getChannelData(1);
+    for (let i = 0; i < o.length; i++) if (Math.abs(L[i]!) >= thr || Math.abs(R[i]!) >= thr) return i / o.sampleRate;
+    return 0;
+  };
+  /** Per method, the delay added at each comparison angle, measured against stereo at the same angle (the trimmed
+   *  file starts at its first sample, so stereo adds nothing and stays 0, as in the first version). For hrtf this is
+   *  the HRTF filters' own delay; it is added to the start time when the response time is measured. */
+  const onsets: Record<SoundMode, number[]> = { stereo: C.CALIBRATION_ANGLES_DEG.map(() => 0), hrtf: C.CALIBRATION_ANGLES_DEG.map(() => 0) };
+  let calibration = { hrtfGainDb: 0, hrtfPeak: 0, stereoPeak: 0 };
+  /** Matches the HRTF path's average energy over the comparison angles to the stereo path's, and measures onsets. */
+  const calibrate = async (b: AudioBuffer) => {
+    // One at a time, after a throwaway HRTF render: the browser loads its HRTF data on first use, and renders run in
+    // parallel before that were seen to come out with a different delay and level.
+    hrtfGain = 1;
+    await render(b, 0, 100, 'hrtf');
+    const st: Awaited<ReturnType<typeof render>>[] = [], hr: Awaited<ReturnType<typeof render>>[] = [];
+    for (const d of C.CALIBRATION_ANGLES_DEG) { st.push(await render(b, d, 100, 'stereo')); hr.push(await render(b, d, 100, 'hrtf')); }
+    hrtfGain = Math.sqrt(mean(st.map((r) => energy(r.out))) / mean(hr.map((r) => energy(r.out))));
+    onsets.stereo = st.map(() => 0);
+    onsets.hrtf = hr.map((r, i) => Math.max(0, outputOnset(r.out) - outputOnset(st[i]!.out)));
+    calibration = { hrtfGainDb: 20 * Math.log10(hrtfGain), hrtfPeak: Math.max(...hr.map((r) => peakOf(r.out))) * hrtfGain, stereoPeak: Math.max(...st.map((r) => peakOf(r.out))) };
+  };
+  const audioReady = bufferReady.then(calibrate);
+  /** The output onset for any angle, interpolated between the comparison angles. */
+  const onsetFor = (mode: SoundMode, angleDeg: number) => {
+    const A = C.CALIBRATION_ANGLES_DEG, o = onsets[mode];
+    if (angleDeg <= A[0]!) return o[0]!;
+    for (let i = 1; i < A.length; i++) if (angleDeg <= A[i]!) { const t = (angleDeg - A[i - 1]!) / (A[i]! - A[i - 1]!); return o[i - 1]! + (o[i]! - o[i - 1]!) * t; }
+    return o[o.length - 1]!;
+  };
+  /** When audio-clock time `t` reaches the listener, on the performance.now() clock. getOutputTimestamp() maps the
+   *  frame being played out right now to its performance time, so it already includes the output latency;
+   *  without it, the current time plus the reported output latency is used. */
+  const heardAt = (ac: AudioContext, t: number) => {
+    const fallback = performance.now() + (t - ac.currentTime + (ac.outputLatency || ac.baseLatency || 0)) * 1000;
+    const ts = typeof ac.getOutputTimestamp === 'function' ? ac.getOutputTimestamp() : null;
+    if (ts && ts.contextTime && ts.performanceTime) {
+      const mapped = ts.performanceTime + (t - ts.contextTime) * 1000;
+      if (Math.abs(mapped - fallback) < 250) return { at: mapped, how: 'output-timestamp' as const, fallback };
+    }
+    return { at: fallback, how: 'latency' as const, fallback };
+  };
+
+  // ── Records: finished games only, kept per sound method. Best per rule and method, and the last few games of each
+  // method in order. Games saved before there was a choice of method were stereo, and are read as such. ──
+  interface Run { at: string; score: number; avgError: number; avgTimeMs: number; rule: string; mode: SoundMode; questions: Result[] }
+  interface Records { recent: Run[]; best: Record<string, Run> }
+  const isRun = (r: unknown): r is Run => !!r && typeof r === 'object' && ['score', 'avgError', 'avgTimeMs'].every((k) => Number.isFinite((r as Record<string, number>)[k]))
+    && typeof (r as Run).at === 'string' && typeof (r as Run).rule === 'string' && Array.isArray((r as Run).questions);
+  const normalise = (r: Run): Run => (isSoundMode(r.mode) ? r : { ...r, mode: 'stereo', rule: `${r.rule}/stereo` });
+  /** At most RECENT_RECORDS per method, newest first. */
+  const capRecent = (runs: Run[]) => { const n: Record<string, number> = {}; return runs.filter((r) => (n[r.mode] = (n[r.mode] ?? 0) + 1) <= C.RECENT_RECORDS); };
+  const loadRecords = (): Records => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SOUND_PLAY_RECORDS_KEY) ?? 'null');
+      const recent = capRecent(Array.isArray(raw?.recent) ? raw.recent.filter(isRun).map(normalise) : []);
+      const best: Record<string, Run> = {};
+      if (raw?.best && typeof raw.best === 'object') for (const v of Object.values(raw.best)) if (isRun(v)) { const r = normalise(v); best[r.rule] = r; }
+      return { recent, best };
+    } catch { return { recent: [], best: {} }; }
+  };
+  const saveRecords = (r: Records) => { try { localStorage.setItem(SOUND_PLAY_RECORDS_KEY, JSON.stringify(r)); return true; } catch { return false; } };
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const p = Object.fromEntries(new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+    return `${p.year}.${p.month}.${p.day} (${p.weekday}) ${p.hour}:${p.minute}`;
+  };
+  const secs = (ms: number) => `${(ms / 1000).toFixed(2)}초`;
+  const degs = (d: number) => `${d.toFixed(1)}°`;
+  /** A direction in words: 왼쪽 12.3° / 정면 / 오른쪽 4.0° (the sign of the game coordinate). */
+  const dir = (d: number) => (Math.abs(d) < 0.05 ? '정면 0.0°' : `${d < 0 ? '왼쪽' : '오른쪽'} ${Math.abs(d).toFixed(1)}°`);
+
+  document.querySelectorAll<HTMLElement>('[data-sp]').forEach((root) => {
+    const q = <T extends Element>(sel: string, from: ParentNode = root) => from.querySelector<T>(sel)!;
+    const stage = q<HTMLElement>('[data-sp-stage]');
+    const canvas = q<HTMLCanvasElement>('[data-sp-canvas]');
+    const g = canvas.getContext('2d')!;
+    const hud = q<HTMLElement>('[data-sp-hud]');
+    const indexEl = q<HTMLElement>('[data-sp-index]');
+    const modeEl = q<HTMLElement>('[data-sp-mode-now]');
+    const earlyEl = q<HTMLElement>('[data-sp-early]');
+    const revealEl = q<HTMLElement>('[data-sp-reveal]');
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-sp-panel]')];
+    const settingsEl = q<HTMLElement>('[data-sp-settings]');
+    const recEl = q<HTMLElement>('[data-sp-rec]');
+    const sensRange = q<HTMLInputElement>('[data-sp-sens-range]');
+    const sensNum = q<HTMLInputElement>('[data-sp-sens-num]');
+    const volRange = q<HTMLInputElement>('[data-sp-vol-range]');
+    const volOut = q<HTMLOutputElement>('[data-sp-vol-out]');
+    const listenBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-sp-listen]')];
+    const modeInputs = [...root.querySelectorAll<HTMLInputElement>('[data-sp-mode-input]')];
+    const modeHelp = q<HTMLElement>('[data-sp-mode-help]');
+    const nowEl = q<HTMLElement>('[data-sp-now]');
+    const modeHelpText = modeHelp.textContent ?? '';
+    const startBtn = q<HTMLButtonElement>('[data-sp-start]');
+    const bestEl = q<HTMLElement>('[data-sp-best]');
+    const recentBox = q<HTMLDetailsElement>('[data-sp-recent-box]');
+    const recentBody = q<HTMLElement>('[data-sp-recent]');
+
+    // ── State. One loop and one set of listeners for the page's life: a restart only resets these values. ──
+    let state: State = 'ready';
+    let phase: Phase = 'question';
+    let pending: 'start' | 'resume' | null = null;
+    let yawDeg = 0;                   // the aim, in game degrees (unbounded while turning; folded when judged)
+    let results: Result[] = [];
+    let gameMode: SoundMode = settings.mode; // the method of the game in progress (fixed at its start)
+    let ready = false;                // the footstep is decoded and both methods are calibrated
+    let recorded = false;             // this game's record is written once
+    let answer = 0;                   // the current question's direction (never drawn before the click)
+    let playAtCtx = 0;                // audio-clock time the current footstep starts
+    let node: AudioBufferSourceNode | null = null;
+    let questionToken = 0;            // a question asked anew (pause, next) makes a pending schedule stale
+    let revealLeft = 0;               // ms of the reveal still to show; runs only while playing
+    let earlyUntil = 0;
+    let lastFrame = performance.now();
+    let lastTiming: { soundAt: number; clickAt: number; how: string; fallback: number; outputLatency: number; baseLatency: number } | null = null;
+    let W = 0, H = 0;
+
+    // ── Panels ──
+    const show = (name: State | null) => {
+      panels.forEach((p) => {
+        const on = p.dataset.spPanel === name;
+        p.hidden = !on;
+        if (on) {
+          const slot = p.querySelector('[data-sp-slot]');
+          if (slot && settingsEl.parentElement !== slot) slot.appendChild(settingsEl);
+          const recSlot = p.querySelector('[data-sp-recslot]');
+          if (recSlot && recEl.parentElement !== recSlot) recSlot.appendChild(recEl);
+          q<HTMLElement>('[data-sp-msg]', p).textContent = '';
+        }
+      });
+      hud.hidden = !(name === null || name === 'paused');
+    };
+    const message = (text: string) => { const p = panels.find((x) => !x.hidden); if (p) q<HTMLElement>('[data-sp-msg]', p).textContent = text; };
+    if (!matchMedia('(pointer: fine)').matches) q<HTMLElement>('[data-sp-touch]').hidden = false;
+
+    audioReady.then(() => { ready = true; startBtn.disabled = false; listenBtns.forEach((b) => { b.disabled = false; }); })
+      .catch(() => { message('발소리 음원을 불러오지 못했습니다. 페이지를 새로고침해 주세요.'); });
+
+    // ── Settings controls ──
+    const paintSettings = () => {
+      sensRange.value = String(settings.sens);
+      if (document.activeElement !== sensNum) sensNum.value = settings.sens.toFixed(2);
+      volRange.value = String(settings.volume);
+      volOut.value = settings.volume === 0 ? '음소거' : `${settings.volume}%`;
+      volOut.textContent = volOut.value;
+      modeInputs.forEach((i) => { i.checked = i.value === settings.mode; i.disabled = state === 'paused'; });
+      modeHelp.textContent = state === 'paused' ? `이번 판은 ${SOUND_MODE_LABEL[gameMode]}로 진행 중입니다. 방식은 판을 시작할 때 정합니다.` : modeHelpText;
+    };
+    const setSens = (v: number) => { settings.sens = cleanSens(v); saveSettings(); paintSettings(); };
+    sensRange.addEventListener('input', () => setSens(Number(sensRange.value)));
+    sensNum.addEventListener('input', () => {
+      const v = Number(sensNum.value);
+      if (sensNum.value !== '' && Number.isFinite(v) && v >= C.SENSITIVITY_MIN && v <= C.SENSITIVITY_MAX) { settings.sens = Math.round(v * 100) / 100; saveSettings(); sensRange.value = String(settings.sens); }
+    });
+    sensNum.addEventListener('change', () => { const v = Number(sensNum.value); setSens(Number.isFinite(v) && sensNum.value !== '' ? v : settings.sens); sensNum.value = settings.sens.toFixed(2); });
+    volRange.addEventListener('input', () => { settings.volume = clamp(Math.round(Number(volRange.value)), 0, 100); saveSettings(); paintSettings(); });
+    modeInputs.forEach((i) => i.addEventListener('change', () => {
+      if (!i.checked || !isSoundMode(i.value) || state === 'paused') return;
+      settings.mode = i.value; saveSettings(); paintSettings(); paintRecords();
+    }));
+    paintSettings();
+    // ── Sound test: the footstep at the left, front or right, in the selected method. A press stops the one before,
+    // so two never overlap; with HRTF it waits until HRTF is really working (only right after the page's first sound). ──
+    let previews: AudioBufferSourceNode[] = [];
+    let previewToken = 0;
+    const nowHelp = nowEl.textContent ?? '';
+    const stopPreviews = () => {
+      previewToken++;
+      previews.forEach((n) => { try { n.stop(); } catch { /* not started */ } n.disconnect(); });
+      previews = [];
+    };
+    listenBtns.forEach((b) => b.addEventListener('click', async () => {
+      if (settings.volume === 0) { message('발소리 음량이 0%입니다.'); return; }
+      stopPreviews();
+      const token = previewToken, mode = settings.mode, angle = Number(b.dataset.spListen);
+      const ac = ensureAudio();
+      if (!ac || !buffer) return;
+      if (mode === 'hrtf' && !hrtfLiveReady) { nowEl.textContent = 'HRTF 준비 중…'; await methodReady('hrtf'); if (token !== previewToken) return; }
+      const v = voice(ac, buffer, angle, settings.volume, mode);
+      v.src.start();
+      previews.push(v.src);
+      nowEl.textContent = nowHelp;
+    }));
+
+    // ── Pointer lock ──
+    const locked = () => document.pointerLockElement === stage;
+    const lock = (why: 'start' | 'resume') => {
+      if (!ready || !buffer) { message('발소리 음원을 아직 준비하는 중입니다.'); return; }
+      if (settings.volume === 0) { message('발소리 음량을 0%보다 높여 주세요.'); return; }
+      if (!ensureAudio()) { message('이 브라우저에서는 소리를 재생할 수 없습니다.'); return; }
+      pending = why;
+      const fail = () => { pending = null; message('마우스 잠금을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); };
+      try {
+        const r = stage.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (r && typeof r.catch === 'function') r.catch(fail);
+      } catch { fail(); }
+    };
+    document.addEventListener('pointerlockerror', () => { if (pending) { pending = null; message('마우스 잠금을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); } });
+    document.addEventListener('pointerlockchange', () => {
+      if (locked()) {
+        if (pending === 'start') beginGame();
+        else if (pending === 'resume' && state === 'paused') resume();
+        pending = null;
+        lastFrame = performance.now();
+      } else if (state === 'playing') {
+        pause();
+      }
+    });
+    const fit = () => { const r = stage.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) stage.scrollIntoView({ block: 'center' }); };
+    startBtn.addEventListener('click', () => { fit(); lock('start'); });
+    q<HTMLButtonElement>('[data-sp-resume]').addEventListener('click', () => lock('resume'));
+    q<HTMLButtonElement>('[data-sp-restart]').addEventListener('click', () => { fit(); lock('start'); });
+
+    // ── Game ──
+    const stopSound = () => {
+      if (!node) return;
+      try { node.stop(); } catch { /* not started */ }
+      node.disconnect();
+      node = null;
+    };
+    /** A new question at the current index: aim reset to the front, a new direction and a new silent wait. */
+    const newQuestion = () => {
+      stopSound();
+      yawDeg = 0;
+      phase = 'question';
+      revealEl.hidden = true;
+      earlyUntil = 0;
+      answer = rand(C.ANGLE_MIN_DEG, C.ANGLE_MAX_DEG);
+      indexEl.textContent = String(results.length + 1);
+      // Until the footstep is scheduled, its time is "never", so any click counts as early.
+      playAtCtx = Infinity;
+      const token = ++questionToken;
+      const ac = ensureAudio()!;
+      void methodReady(gameMode).then(() => {
+        if (token !== questionToken || state !== 'playing' || phase !== 'question') return;
+        const v = voice(ac, buffer!, answer, settings.volume, gameMode);
+        playAtCtx = ac.currentTime + rand(C.WAIT_MIN_MS, C.WAIT_MAX_MS) / 1000;
+        v.src.start(playAtCtx);
+        v.src.addEventListener('ended', () => { if (node === v.src) { v.src.disconnect(); node = null; } });
+        node = v.src;
+      });
+    };
+    const beginGame = () => {
+      results = []; recorded = false; lastTiming = null;
+      stopPreviews();
+      gameMode = settings.mode;
+      modeEl.textContent = SOUND_MODE_LABEL[gameMode];
+      state = 'playing'; root.dataset.state = state;
+      show(null);
+      newQuestion();
+    };
+    const pause = () => {
+      state = 'paused'; root.dataset.state = state;
+      // A question not yet answered is thrown away (its sound stopped); it is asked anew on resume.
+      if (phase === 'question') { stopSound(); questionToken++; }
+      earlyEl.hidden = true;
+      q<HTMLElement>('[data-sp-pause-note]').textContent = phase === 'question'
+        ? `채점된 ${results.length}문제는 그대로 둡니다. 계속하면 문제 ${results.length + 1}을 새 위치로 다시 냅니다.`
+        : `채점된 ${results.length}문제는 그대로 둡니다. 설정은 바로 반영됩니다.`;
+      show('paused');
+      paintSettings();
+      q<HTMLButtonElement>('[data-sp-resume]').focus({ preventScroll: true });
+    };
+    const resume = () => {
+      state = 'playing'; root.dataset.state = state;
+      stopPreviews();
+      paintSettings();
+      show(null);
+      if (phase === 'question') newQuestion();
+    };
+    const endGame = () => {
+      state = 'over'; root.dataset.state = state;
+      revealEl.hidden = true;
+      paintSettings();
+      const score = mean(results.map((r) => r.score));
+      q<HTMLElement>('[data-sp-final]').textContent = score1(score);
+      const vsEl = q<HTMLElement>('[data-sp-vs]');
+      const vs = CREATOR && CREATOR.mode === gameMode ? (score > CREATOR.score ? '제작자를 이겼어요!' : score === CREATOR.score ? '제작자와 동점!' : `제작자까지 ${score1(CREATOR.score - score)}점`) : '';
+      vsEl.textContent = vs; vsEl.hidden = !vs;
+      q<HTMLElement>('[data-sp-qrows]').replaceChildren(...results.map((r, i) => {
+        const tr = document.createElement('tr');
+        [`${i + 1}`, dir(r.answer), dir(r.chosen), degs(r.error), secs(r.timeMs), score1(r.score)].forEach((text, k) => {
+          const td = document.createElement('td'); td.textContent = text; if (k) td.className = 'num'; tr.append(td);
+        });
+        return tr;
+      }));
+      recordGame(score);
+      show('over');
+      if (locked()) document.exitPointerLock();
+      q<HTMLButtonElement>('[data-sp-restart]').focus({ preventScroll: true });
+    };
+    // Only a game with every question answered comes here, and it writes once.
+    const recordGame = (score: number) => {
+      const avgError = mean(results.map((r) => r.error));
+      const avgTimeMs = mean(results.map((r) => r.timeMs));
+      q<HTMLElement>('[data-sp-stats]').textContent = `${SOUND_MODE_LABEL[gameMode]} · 평균 오차 ${degs(avgError)} · 평균 응답 ${secs(avgTimeMs)}`;
+      if (recorded) return;
+      recorded = true;
+      const run: Run = { at: new Date().toISOString(), score, avgError, avgTimeMs, rule: soundPlayRuleKey(gameMode), mode: gameMode, questions: results.map((r) => ({ ...r })) };
+      const recs = loadRecords();
+      const prev = recs.best[run.rule];
+      recs.recent = capRecent([run, ...recs.recent]);
+      if (!prev || run.score > prev.score) recs.best[run.rule] = run;
+      const saved = saveRecords(recs);
+      const badge = q<HTMLElement>('[data-sp-badge]');
+      const label = !prev ? '첫 기록' : run.score > prev.score ? '신기록' : '';
+      badge.textContent = label; badge.hidden = !label; badge.dataset.kind = label === '신기록' ? 'new' : 'first';
+      q<HTMLElement>('[data-sp-prev]').textContent = prev ? `${SOUND_MODE_LABEL[gameMode]} 종전 최고 ${score1(prev.score)}점 (${when(prev.at)})` : `${SOUND_MODE_LABEL[gameMode]} 종전 최고 없음`;
+      q<HTMLElement>('[data-sp-save-msg]').textContent = saved ? '' : '이 브라우저에서는 기록을 저장할 수 없습니다.';
+      paintRecords();
+    };
+    const paintRecords = () => {
+      const recs = loadRecords();
+      const here = soundPlayRuleKey(settings.mode), base = soundPlayBaseKey();
+      bestEl.replaceChildren();
+      const line = (label: string, r: Run | undefined, main: boolean) => {
+        const p = document.createElement('p');
+        p.className = main ? 'sp-best-main' : 'sp-best-other';
+        const l = document.createElement('span'); l.textContent = label;
+        const v = document.createElement('b'); v.textContent = r ? `${score1(r.score)}점` : '기록 없음';
+        p.append(l, v);
+        if (r) { const m = document.createElement('small'); m.textContent = `평균 오차 ${degs(r.avgError)}, 평균 응답 ${secs(r.avgTimeMs)}, ${when(r.at)}`; p.append(m); }
+        bestEl.append(p);
+      };
+      // The selected method first, then the other method, then records made under an earlier rule.
+      const order = [settings.mode, ...(['stereo', 'hrtf'] as const).filter((m) => m !== settings.mode)];
+      order.forEach((m, i) => line(`개인 최고 · ${SOUND_MODE_LABEL[m]}`, recs.best[soundPlayRuleKey(m)], i === 0));
+      Object.values(recs.best).filter((r) => !r.rule.startsWith(`${base}/`)).forEach((r) => line(`이전 점수 공식·규칙 기록 · ${SOUND_MODE_LABEL[r.mode]} (따로 비교)`, r, false));
+      recentBody.replaceChildren(...recs.recent.map((r) => {
+        const tr = document.createElement('tr');
+        if (r.rule !== here) tr.className = 'other';
+        [when(r.at), SOUND_MODE_LABEL[r.mode], score1(r.score), degs(r.avgError), secs(r.avgTimeMs)].forEach((text, i) => {
+          const td = document.createElement('td'); td.textContent = text; if (i >= 2) td.className = 'num'; tr.append(td);
+        });
+        return tr;
+      }));
+      recentBox.hidden = recs.recent.length === 0;
+    };
+
+    // ── Input: the mouse turns the view left and right only; one answer per question. ──
+    document.addEventListener('mousemove', (e) => {
+      if (state !== 'playing' || phase !== 'question' || !locked()) return;
+      yawDeg += e.movementX * C.BASE_SENSITIVITY_DEG_PER_PX * settings.sens;
+    });
+    document.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || state !== 'playing' || !locked()) return;
+      e.preventDefault();
+      if (phase !== 'question' || !audio) return;
+      // The click's own time stamp and the moment the footstep reached the ears, on the same clock.
+      const clickAt = e.timeStamp;
+      // The footstep's start plus the delay of the method's own processing before it is audible (HRTF filters).
+      const heard = heardAt(audio, playAtCtx + onsetFor(gameMode, answer));
+      if (clickAt < heard.at) { earlyUntil = performance.now() + 1200; return; }
+      const chosen = wrapDeg(yawDeg);
+      const error = angleError(chosen, answer);
+      const timeMs = clickAt - heard.at;
+      const s = scoreQuestion(error, timeMs);
+      results.push({ answer, chosen, error, timeMs, accuracy: s.accuracy, speed: s.speed, weight: s.weight, score: s.total });
+      lastTiming = { soundAt: heard.at, clickAt, how: heard.how, fallback: heard.fallback, outputLatency: audio.outputLatency || 0, baseLatency: audio.baseLatency || 0 };
+      phase = 'reveal';
+      revealLeft = C.REVEAL_MS;
+      earlyUntil = 0;
+      q<HTMLElement>('[data-sp-r-err]').textContent = degs(error);
+      q<HTMLElement>('[data-sp-r-time]').textContent = secs(timeMs);
+      q<HTMLElement>('[data-sp-r-score]').textContent = score1(s.total);
+      q<HTMLElement>('[data-sp-r-sub]').textContent = error >= C.SPEED_WEIGHT_ZERO_DEG
+        ? `오차 ${C.SPEED_WEIGHT_ZERO_DEG}° 이상이라 0점 · 정답 ${dir(answer)}`
+        : `정확도 ${score1(s.accuracy)} + 속도 ${score1(s.speed)}${s.weight < 1 ? ` × ${s.weight.toFixed(2)}` : ''} · 정답 ${dir(answer)}`;
+      revealEl.hidden = false;
+    });
+
+    // ── Camera (pitch is always level: up and down are not part of the game) ──
+    let viewDeg = 0;
+    const focal = () => (H / 2) / Math.tan((C.FOV_DEG * DEG) / 2);
+    const halfHFov = () => Math.atan(Math.tan((C.FOV_DEG * DEG) / 2) * (W / H)) / DEG;
+    const project = (x: number, y: number, z: number) => {
+      const a = viewDeg * DEG, ry = y - C.EYE_HEIGHT_M;
+      const x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a);
+      const f = focal();
+      return { x: W / 2 + (x1 / z1) * f, y: H / 2 - (ry / z1) * f, z: z1 };
+    };
+    const at = (deg: number, dist: number) => [Math.sin(deg * DEG) * dist, Math.cos(deg * DEG) * dist] as const;
+
+    const resize = () => {
+      const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+      W = r.width; H = r.height;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    new ResizeObserver(resize).observe(stage);
+    resize();
+
+    const line3 = (a: [number, number, number], b: [number, number, number]) => {
+      let pa = project(...a), pb = project(...b);
+      const near = .2;
+      if (pa.z < near && pb.z < near) return;
+      if (pa.z < near || pb.z < near) {
+        const t = (near - pa.z) / (pb.z - pa.z);
+        const pm = project(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+        if (pa.z < near) pa = pm; else pb = pm;
+      }
+      g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y);
+    };
+    // Black sky, a dark floor with a 2 m grid, the ring at the opponent's distance, and a scale on the horizon every
+    // 5° (numbers every 10°). The same for every question, so it shows turning and nothing about the sound.
+    const drawWorld = () => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#07080B'; g.fillRect(0, H / 2, W, H / 2);
+      g.beginPath();
+      for (let k = -40; k <= 40; k += 2) { line3([k, 0, -40], [k, 0, 40]); line3([-40, 0, k], [40, 0, k]); }
+      g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.stroke();
+      g.beginPath();
+      for (let d = -180; d < 180; d += 2) { const [x0, z0] = at(d, C.OPPONENT_DISTANCE_M), [x1, z1] = at(d + 2, C.OPPONENT_DISTANCE_M); line3([x0, 0, z0], [x1, 0, z1]); }
+      g.strokeStyle = 'rgba(255,255,255,.14)'; g.stroke();
+      g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.strokeStyle = 'rgba(255,255,255,.22)'; g.stroke();
+      g.font = '600 11px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+      for (let d = -175; d <= 180; d += 5) {
+        const [x, z] = at(d, 30), p = project(x, C.EYE_HEIGHT_M, z);
+        if (p.z < .3 || p.x < -20 || p.x > W + 20) continue;
+        const major = d % 10 === 0, front = d === 0, edge = Math.abs(d) === Math.abs(C.ANGLE_MAX_DEG) || d === C.ANGLE_MIN_DEG;
+        g.beginPath(); g.moveTo(p.x, H / 2); g.lineTo(p.x, H / 2 - (major ? 10 : 5));
+        g.strokeStyle = front ? 'rgba(64,228,222,.85)' : edge ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.3)'; g.lineWidth = front ? 2 : 1; g.stroke();
+        if (major) {
+          g.fillStyle = front ? 'rgba(64,228,222,.9)' : edge ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.38)';
+          g.fillText(d === 180 ? '180' : d > 0 ? `+${d}` : `${d}`, p.x, H / 2 - 13);
+        }
+      }
+    };
+    // After the click: the impact point where the aim was, the opponent (a 1.9 m vertical line) at the answer, and a
+    // level line between them at eye height.
+    const drawReveal = (r: Result) => {
+      const [ix, iz] = at(r.chosen, C.OPPONENT_DISTANCE_M), [ax, az] = at(r.answer, C.OPPONENT_DISTANCE_M);
+      const hit = project(ix, C.EYE_HEIGHT_M, iz);
+      const top = project(ax, C.OPPONENT_HEIGHT_M, az), foot = project(ax, 0, az), mid = project(ax, C.EYE_HEIGHT_M, az);
+      g.lineCap = 'round';
+      if (hit.z > .3 && mid.z > .3) {
+        g.beginPath(); g.moveTo(hit.x, hit.y); g.lineTo(mid.x, mid.y);
+        g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = 4; g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.stroke();
+      }
+      if (top.z > .3) {
+        g.beginPath(); g.moveTo(foot.x, foot.y); g.lineTo(top.x, top.y);
+        g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = 7; g.stroke();
+        g.strokeStyle = '#FFC660'; g.lineWidth = 4; g.stroke();
+        g.font = '700 13px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = '#FFC660';
+        g.fillText('정답', top.x, top.y - 6);
+      }
+      if (hit.z > .3) {
+        g.beginPath(); g.arc(hit.x, hit.y, 5, 0, Math.PI * 2);
+        g.fillStyle = '#FFFFFF'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke();
+      }
+    };
+    const drawCrosshair = () => {
+      const cx = W / 2, cy = H / 2, gap = 4, len = 8;
+      g.lineCap = 'round';
+      const arms = (color: string, width: number) => {
+        g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+        g.moveTo(cx - gap - len, cy); g.lineTo(cx - gap, cy); g.moveTo(cx + gap, cy); g.lineTo(cx + gap + len, cy);
+        g.moveTo(cx, cy - gap - len); g.lineTo(cx, cy - gap); g.moveTo(cx, cy + gap); g.lineTo(cx, cy + gap + len); g.stroke();
+      };
+      arms('rgba(0,0,0,.8)', 4); arms('#FFFFFF', 2);
+      g.beginPath(); g.arc(cx, cy, 1.6, 0, Math.PI * 2); g.fillStyle = '#FFFFFF'; g.fill();
+    };
+
+    const frame = (now: number) => {
+      const dt = Math.min(250, Math.max(0, now - lastFrame));
+      lastFrame = now;
+      if (state === 'playing' && phase === 'reveal') {
+        revealLeft -= dt;
+        if (revealLeft <= 0) { if (results.length >= C.QUESTIONS) endGame(); else newQuestion(); }
+      }
+      earlyEl.hidden = !(state === 'playing' && now < earlyUntil);
+      // The view follows the aim. During the reveal it stays where the shot was, unless the answer would be off
+      // screen; then it centres between the two so both can be seen.
+      const last = results[results.length - 1];
+      const revealing = (state === 'playing' || state === 'paused') && phase === 'reveal' && last;
+      viewDeg = yawDeg;
+      if (revealing && W > 0) {
+        const span = wrapDeg(last.answer - last.chosen);
+        if (Math.abs(wrapDeg(last.answer - yawDeg)) > halfHFov() - 6) viewDeg = last.chosen + span / 2;
+      }
+      g.clearRect(0, 0, W, H);
+      drawWorld();
+      // During the reveal the white impact point marks the aim, so the crosshair (which may not be on it once the view
+      // has been centred) is hidden.
+      if (revealing) drawReveal(last);
+      else if (state === 'playing' || state === 'paused') drawCrosshair();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    root.dataset.state = state;
+    paintRecords();
+    show('ready');
+
+    // Local check hook: only on the dev server (import.meta.env.DEV; not in the built site) and with #sp-test. Reads the game state and renders the footstep graph
+    // offline (the same voice() as play) so each method's left/right output can be measured without listening.
+    if (import.meta.env.DEV && location.hash === '#sp-test') {
+      (window as unknown as { __sp: unknown }).__sp = {
+        get: () => ({ state, phase, index: results.length, yawDeg, answer, playAtCtx, hasNode: !!node, results: results.map((r) => ({ ...r })),
+          sens: settings.sens, volume: settings.volume, mode: settings.mode, gameMode, ready, hrtfLiveReady, hrtfLiveMs, onsets, calibration, hrtfGain,
+          onsetNow: onsetFor(gameMode, answer), lastTiming, audioTime: audio?.currentTime ?? null, revealLeft, previews: previews.length }),
+        render: async (angleDeg: number, volume = 100, mode: SoundMode = 'stereo') => {
+          await audioReady;
+          const b = buffer!;
+          const { out, v } = await render(b, angleDeg, volume, mode);
+          const L = out.getChannelData(0), R = out.getChannelData(1);
+          const rms = (d: Float32Array) => { let s = 0; for (const x of d) s += x * x; return Math.sqrt(s / d.length); };
+          const first = (d: Float32Array) => { const thr = peakOf(out) * 0.0316; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]!) >= thr) return i / out.sampleRate; return NaN; };
+          // Interaural time difference: the lag (±1.5 ms) that best lines up the two ears; positive = right ear later.
+          let best = -Infinity, lag = 0;
+          const maxLag = Math.round(out.sampleRate * 0.0015);
+          for (let k = -maxLag; k <= maxLag; k++) {
+            let s = 0;
+            for (let i = Math.max(0, -k); i < out.length - Math.max(0, k); i++) s += L[i]! * R[i + k]!;
+            if (s > best) { best = s; lag = k; }
+          }
+          return { mode, angle: angleDeg, pan: v.pan?.pan.value ?? null, position: v.panner ? { x: v.panner.positionX.value, y: v.panner.positionY.value, z: v.panner.positionZ.value } : null,
+            gain: v.gain.gain.value, left: rms(L), right: rms(R), energy: energy(out), peak: peakOf(out), onsetL: first(L), onsetR: first(R), onset: outputOnset(out),
+            itdMs: (lag / out.sampleRate) * 1000, channels: b.numberOfChannels, sampleRate: b.sampleRate, durationS: b.duration };
+        },
+      };
+    }
+  });
+</script>
+
+<style>
+  .sp { display: grid; gap: .8rem; }
+  .sp-stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100svh - 5.5rem); min-height: 22rem; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #000; user-select: none; }
+  .sp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .sp[data-state='playing'] .sp-stage { cursor: none; }
+  .sp-hud { position: absolute; top: .9rem; left: 50%; display: flex; align-items: baseline; gap: 1.2rem; translate: -50% 0; padding: .45rem 1.1rem; border-radius: 999px; background: rgba(0, 0, 0, .7); color: var(--muted); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; pointer-events: none; white-space: nowrap; }
+  .sp-hud[hidden] { display: none; }
+  .sp-hud b { color: var(--text); font-size: 1.2rem; }
+  .sp-hud-hint { font-size: .82rem; }
+  .sp-early { position: absolute; top: calc(50% + 2.2rem); left: 50%; margin: 0; translate: -50% 0; color: var(--muted); font: 600 .9rem var(--body); pointer-events: none; white-space: nowrap; }
+  .sp-early[hidden] { display: none; }
+  .sp-reveal { position: absolute; left: 50%; bottom: 1.2rem; display: grid; gap: .2rem; translate: -50% 0; padding: .7rem 1.3rem; border: 1px solid var(--line-strong); border-radius: 14px; background: rgba(0, 0, 0, .82); text-align: center; pointer-events: none; white-space: nowrap; }
+  .sp-reveal[hidden] { display: none; }
+  .sp-reveal p { margin: 0; }
+  .sp-reveal-main { display: flex; align-items: baseline; justify-content: center; gap: 1.2rem; color: var(--muted); font: 600 .95rem var(--body); font-variant-numeric: tabular-nums; }
+  .sp-reveal-main b { color: var(--text); font-size: 1.25rem; }
+  .sp-reveal-score b { font-size: 1.6rem; }
+  .sp-reveal-sub { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+  .sp-panel { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgba(0, 0, 0, .74); }
+  .sp-panel[hidden] { display: none; }
+  .sp-card { display: grid; gap: .9rem; width: min(100%, 36rem); padding: 1.4rem 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: #0B0C10; }
+  .sp-card h2 { margin: 0; font: 800 1.7rem/1.15 var(--display); letter-spacing: -.03em; }
+  .sp-sub, .sp-msg, .sp-touch { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .sp-msg:empty { display: none; }
+  .sp-msg { color: #F5C451; }
+  .sp-rules { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; color: var(--muted); line-height: 1.5; }
+  .sp-rules b { color: var(--text); }
+  .sp-go { justify-self: start; }
+  .sp-go:disabled { opacity: .5; cursor: progress; }
+  .sp-settings { display: grid; gap: .7rem; padding: .8rem 0; border-block: 1px solid var(--line); }
+  .sp-set { display: grid; gap: .3rem; }
+  .sp-set label { font: 700 .92rem var(--body); }
+  .sp-set-row { display: flex; align-items: center; gap: .7rem; }
+  .sp-set-row input[type='range'] { flex: 1; min-width: 0; accent-color: #FFFFFF; }
+  .sp-help { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+  .sp-num { display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: .9rem; }
+  .sp-num input { width: 4.6rem; min-height: 2.2rem; padding: 0 .5rem; border: 1px solid var(--line-strong); border-radius: 8px; background: #000; color: var(--text); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; text-align: right; }
+  .sp-vol-out { min-width: 3.6rem; color: var(--text); font: 600 .95rem var(--body); font-variant-numeric: tabular-nums; text-align: right; }
+  .sp-mode { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .sp-mode legend, .sp-set-h { padding: 0; margin-bottom: .3rem; font: 700 .92rem var(--body); }
+  .sp-seg { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border: 1px solid var(--line-strong); border-radius: 999px; justify-self: start; }
+  .sp-seg label { position: relative; cursor: pointer; }
+  .sp-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .sp-seg span { display: inline-flex; align-items: center; min-height: 2.1rem; padding: 0 1rem; border-radius: 999px; color: var(--muted); font: 600 .88rem var(--body); white-space: nowrap; }
+  .sp-seg input:checked + span { background: var(--text); color: #000; }
+  .sp-seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sp-seg input:disabled + span { cursor: not-allowed; opacity: .55; }
+  .sp-seg input:disabled { cursor: not-allowed; }
+  .sp-listen-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .sp-listen { min-height: 2.2rem; padding: 0 .9rem; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--text); font: 600 .88rem var(--body); cursor: pointer; white-space: nowrap; }
+  .sp-listen:hover, .sp-listen:focus-visible { border-color: var(--text); }
+  .sp-listen:disabled { opacity: .5; cursor: progress; }
+  .sp-creator { display: grid; gap: .1rem; padding: .7rem .9rem; border: 1px solid rgba(255, 198, 96, .45); border-radius: 12px; background: rgba(255, 198, 96, .06); }
+  .sp-creator-h { margin: 0; color: var(--text); font: 700 .95rem var(--body); }
+  .sp-creator-v { margin: 0; color: #FFC660; font: 800 1.25rem var(--body); font-variant-numeric: tabular-nums; }
+  .sp-result { justify-items: center; text-align: center; }
+  .sp-result .sp-go { justify-self: center; }
+  .sp-final { display: flex; align-items: baseline; gap: .5rem; margin: 0; }
+  .sp-final b { font: 800 4rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .sp-final span { color: var(--muted); font-weight: 600; }
+  .sp-vs { margin: 0; color: var(--text); font: 800 1.15rem var(--body); }
+  .sp-vs[hidden] { display: none; }
+  .sp-badge { margin: 0; padding: .2rem .8rem; border-radius: 999px; background: #FFC660; color: #000; font: 800 .95rem var(--body); }
+  .sp-badge[data-kind='first'] { background: var(--text); }
+  .sp-badge[hidden] { display: none; }
+  .sp-stats { margin: 0; color: var(--text); font: 600 1rem var(--body); font-variant-numeric: tabular-nums; }
+  .sp-prev { margin: 0; color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
+  .sp-q-scroll { width: 100%; overflow-x: auto; }
+  .sp-result [data-sp-recslot] { width: 100%; text-align: left; }
+  .sp-rec { display: grid; gap: .5rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+  .sp-rec-best { display: grid; gap: .3rem; }
+  /* Record lines and table rows are built by the script, so their selectors are :global (scoped styles would miss them). */
+  .sp-rec-best :global(p) { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .6rem; margin: 0; color: var(--muted); font-size: .9rem; }
+  .sp-rec-best :global(b) { color: var(--text); font: 800 1.15rem var(--body); font-variant-numeric: tabular-nums; }
+  .sp-rec-best :global(.sp-best-other b) { font-size: 1rem; color: var(--muted); }
+  .sp-rec-best :global(small) { font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .sp-recent-scroll { max-height: 8rem; overflow: auto; }
+  .sp-recent summary { min-height: 2.2rem; display: flex; align-items: center; cursor: pointer; color: var(--muted); font: 700 .9rem var(--body); }
+  .sp-recent summary:hover, .sp-recent summary:focus-visible { color: var(--text); }
+  .sp-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sp-table th { position: sticky; top: 0; background: #0B0C10; padding: .3rem 0; border-bottom: 1px solid var(--line-strong); color: var(--muted); font-weight: 600; text-align: left; }
+  .sp-table :global(td) { padding: .3rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .sp-table .num, .sp-table :global(td.num) { padding-left: .7rem; text-align: right; }
+  .sp-table :global(tr.other td) { color: var(--muted); }
+  .sp-foot { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+</style>

@@ -20,6 +20,12 @@ const junk = await getEntry('projects', 'junk-factory');
           <span class="txt"><strong>헤드샷 챌린지</strong><span>30초 동안 정면 좌우에 잠깐 나타나는 표적의 머리를 맞히는 데스크톱 마우스 에임 게임.</span><em>바로 하기 →</em></span>
         </a>
       </li>
+      <li>
+        <a class="game sound" href="/play/sound-play/">
+          <span class="thumb" aria-hidden="true"><span class="floor"></span><span class="who"></span><span class="aim"></span></span>
+          <span class="txt"><strong>사운드 플레이</strong><span>발소리 한 번만 듣고 상대가 있는 좌우 방향을 맞히는 헤드폰용 데스크톱 마우스 게임.</span><em>바로 하기 →</em></span>
+        </a>
+      </li>
       {junk && (
         <li>
           <a class="game" href={junk.data.playUrl ?? `/projects/${junk.id}/`} {...(junk.data.playUrl ? { rel: 'noopener', target: '_blank' } : {})}>
@@ -51,6 +57,12 @@ const junk = await getEntry('projects', 'junk-factory');
   .aim { position: absolute; left: 50%; bottom: calc(14% + 4.8rem + 1.3rem); width: 2.2rem; height: 2.2rem; translate: -50% 50%;
     background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; mask: radial-gradient(circle, transparent 5px, #000 6px); }
   .headshot:hover .mob-head, .headshot:focus-visible .mob-head { background: #FFC660; box-shadow: 0 0 0 6px rgba(255, 198, 96, .25); }
+  /* 사운드 플레이: black, a horizon and the white crosshair; the opponent's line shows on hover, as after a click. */
+  .sound .thumb { position: relative; }
+  .floor { position: absolute; inset: 50% 0 0; border-top: 1px solid rgba(255, 255, 255, .25); background: #07080B; }
+  .who { position: absolute; left: 64%; bottom: 22%; width: 3px; height: 40%; background: #FFC660; opacity: 0; transition: opacity 200ms; }
+  .sound .aim { bottom: 50%; }
+  .sound:hover .who, .sound:focus-visible .who { opacity: 1; }
   .txt { display: grid; gap: .4rem; padding: 1.25rem 1.4rem 1.5rem; }
   .txt strong { font: 800 1.5rem var(--display); letter-spacing: -.03em; }
   .txt span { color: var(--muted); line-height: 1.55; }
