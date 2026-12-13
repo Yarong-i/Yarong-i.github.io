@@ -89,6 +89,8 @@ const projects = defineCollection({
     // Link to a Log / Patch Notes page once one exists.
     changelog: z.string().optional(),
     repository: z.url().optional(),
+    // Public release page (e.g. a GitHub Release tag). Shown as a button next to the repository on the intro page.
+    release: z.url().optional(),
     cover: z.string().optional(),
     caseStudy: z.object({
       subtitle: z.string(),

@@ -70,6 +70,20 @@ const stage = stageLabel(project);
   .pf-body :global(th), .pf-body :global(td) { padding: .65rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
   .pf-body :global(th) { color: var(--faint); font: 600 .8rem var(--body); border-bottom-color: var(--line-strong); }
   .pf-body :global(td:not(:first-child)), .pf-body :global(th:not(:first-child)) { text-align: right; white-space: nowrap; }
+  /* Case write-ups: sub-headings, labelled facts (dl), lists and real screens. */
+  .pf-body :global(h3) { margin: 2rem 0 .6rem; font: 800 clamp(1.05rem, 1.8vw, 1.2rem)/1.4 var(--display); letter-spacing: -.01em; }
+  .pf-body :global(ul), .pf-body :global(ol) { margin: 0 0 1rem; padding-left: 1.2rem; }
+  .pf-body :global(li) { margin: .3rem 0; line-height: 1.75; }
+  .pf-body :global(dl) { margin: 0 0 1rem; border-top: 1px solid var(--line); }
+  .pf-body :global(dl > div) { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .25rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .pf-body :global(dt) { color: var(--faint); font: 700 .85rem/1.75 var(--body); }
+  .pf-body :global(dd) { margin: 0; line-height: 1.75; }
+  .pf-body :global(dd ol), .pf-body :global(dd ul) { margin: 0; }
+  .pf-body :global(a:not(.btn)) { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: .2em; }
+  .pf-body :global(a:not(.btn):hover), .pf-body :global(a:not(.btn):focus-visible) { text-decoration-color: currentColor; }
+  .pf-body :global(figure) { margin: 1.25rem 0 1.5rem; }
+  .pf-body :global(figure img) { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+  .pf-body :global(figcaption) { margin-top: .5rem; color: var(--faint); font-size: .85rem; }
   .pf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: clamp(2.5rem, 5vw, 3.5rem); padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .pf-actions .btn { min-height: 3.1rem; }
   .pf-stage { color: var(--muted); font-size: .9rem; }
@@ -77,5 +91,6 @@ const stage = stageLabel(project);
     .pf-summary { grid-template-columns: 1fr; }
     .pf-summary > div + div { padding-left: 0; border-left: 0; }
     .pf-actions .btn { flex: 1 1 100%; }
+    .pf-body :global(dl > div) { grid-template-columns: 1fr; gap: 0; }
   }
 </style>

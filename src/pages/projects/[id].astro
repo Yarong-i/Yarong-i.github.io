@@ -125,6 +125,8 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
       <div class="intro-actions">
         {data.playUrl && <a class="btn btn-primary" href={data.playUrl} target="_blank" rel="noopener">{data.playLabel ?? '바로 이용하기'} <span class="arrow" aria-hidden="true">↗</span></a>}
         {data.download && <a class="btn btn-primary" href={data.download.url} download>{data.download.label} <span class="arrow" aria-hidden="true">↓</span></a>}
+        {data.repository && <a class="btn btn-ghost" href={data.repository} target="_blank" rel="noopener">GitHub <span class="arrow" aria-hidden="true">↗</span></a>}
+        {data.release && <a class="btn btn-ghost" href={data.release} target="_blank" rel="noopener">Release <span class="arrow" aria-hidden="true">↗</span></a>}
         {portfolio && <a class="btn btn-ghost" href={`/projects/${project.id}/portfolio/`}>포트폴리오 <span class="arrow" aria-hidden="true">→</span></a>}
       </div>
       {data.download?.note && <p class="intro-download-note">{data.download.note}</p>}
@@ -308,6 +310,15 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
   .intro-media figcaption { margin-top: .6rem; color: var(--faint); font-size: .82rem; }
   .intro-body { max-width: 44rem; margin-top: clamp(2rem, 5vw, 3rem); }
   .intro-body :global(p) { margin: 0 0 1rem; font-size: clamp(1.05rem, 1.5vw, 1.2rem); line-height: 1.85; }
+  /* Headings, lists, tables and a closing button inside an introduction (same rules as the sections below it). */
+  .intro-body :global(h2) { margin: clamp(2.5rem, 5vw, 3.5rem) 0 1rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font: 800 clamp(1.25rem, 2vw, 1.55rem) var(--display); letter-spacing: -.02em; }
+  .intro-body :global(ul) { margin: 0 0 1rem; padding-left: 1.2rem; }
+  .intro-body :global(li) { margin: .35rem 0; font-size: clamp(1rem, 1.4vw, 1.1rem); line-height: 1.7; }
+  .intro-body :global(table) { width: 100%; margin: .5rem 0 1.25rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .intro-body :global(th), .intro-body :global(td) { padding: .65rem .6rem .65rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .intro-body :global(th) { color: var(--faint); font: 600 .82rem var(--body); border-bottom-color: var(--line-strong); }
+  .intro-body :global(td:not(:first-child)), .intro-body :global(th:not(:first-child)) { text-align: right; }
+  .intro-body :global(.btn) { min-height: 3.1rem; margin-top: .5rem; }
   .intro-section { margin-top: clamp(2.5rem, 5vw, 3.5rem); padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .intro-section h2 { margin: 0 0 1rem; font: 800 clamp(1.25rem, 2vw, 1.55rem) var(--display); letter-spacing: -.02em; }
   .feature-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; margin: 0; padding: 0; list-style: none; }
