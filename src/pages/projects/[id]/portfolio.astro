@@ -27,6 +27,7 @@ const stage = stageLabel(project);
     </nav>
     <p class="pf-kicker">포트폴리오</p>
     <h1 class="pf-title">{data.title}</h1>
+    {data.subtitle && <p class="pf-subtitle">{data.subtitle}</p>}
     <p class="pf-kind">{data.kind}{recorded && ` · 기록 기준 ${recorded}`}</p>
 
     <dl class="pf-summary">
@@ -34,6 +35,18 @@ const stage = stageLabel(project);
       <div><dt>역할</dt><dd>{data.role}</dd></div>
       <div><dt>현재 단계</dt><dd>{data.current}</dd></div>
     </dl>
+    {data.stats.length > 0 && (
+      <ul class="pf-stats" aria-label="핵심 성과">
+        {data.stats.map((s) => <li><a href={s.href}><strong>{s.value}</strong><span>{s.label}</span></a></li>)}
+      </ul>
+    )}
+    {data.jumps.length > 0 && (
+      <nav class="pf-jumps" aria-label="바로가기">
+        {data.jumps.map((j) => /^https?:/.test(j.href)
+          ? <a class="text-link" href={j.href} target="_blank" rel="noopener">{j.label} ↗</a>
+          : <a class="text-link" href={j.href}>{j.label}</a>)}
+      </nav>
+    )}
     {data.technologies.length > 0 && (
       <div class="pf-tech"><span>사용 기술·도구</span><ul class="tag-list">{data.technologies.map((t) => <li class="tag">{t}</li>)}</ul></div>
     )}
@@ -53,7 +66,18 @@ const stage = stageLabel(project);
   .pf-nav a { display: inline-flex; align-items: center; min-height: 2.5rem; }
   .pf-kicker { margin: 1.5rem 0 .4rem; color: var(--faint); font: 600 .8rem var(--body); letter-spacing: .04em; }
   .pf-title { margin: 0; font: 800 clamp(1.9rem, 4.6vw, 3.2rem)/1.15 var(--display); letter-spacing: -.04em; word-break: keep-all; }
+  .pf-subtitle { margin: .6rem 0 0; font: 600 clamp(1.1rem, 2.2vw, 1.4rem)/1.45 var(--display); letter-spacing: -.02em; word-break: keep-all; }
   .pf-kind { margin: .9rem 0 0; color: var(--muted); }
+  /* Key figures: three equal columns divided by thin rules; the number large, its meaning small. */
+  .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.5rem 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+  .pf-stats li + li { border-left: 1px solid var(--line); }
+  .pf-stats a { display: grid; gap: .35rem; height: 100%; padding: 1.1rem 1.25rem 1.2rem; }
+  .pf-stats li:first-child a { padding-left: 0; }
+  .pf-stats strong { font: 800 clamp(1.9rem, 4vw, 2.7rem)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .pf-stats span { color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .pf-stats a:hover span, .pf-stats a:focus-visible span { color: var(--text); text-decoration: underline; text-underline-offset: .2em; }
+  .pf-jumps { display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; margin-top: 1rem; }
+  .pf-jumps a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
   .pf-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: clamp(1.75rem, 4vw, 2.5rem) 0 0; border-top: 2px solid var(--text); }
   .pf-summary > div { padding: 1rem 1.25rem 1.1rem 0; border-bottom: 1px solid var(--line); }
   .pf-summary > div + div { padding-left: 1.25rem; border-left: 1px solid var(--line); }
@@ -71,6 +95,8 @@ const stage = stageLabel(project);
   .pf-body :global(th) { color: var(--faint); font: 600 .8rem var(--body); border-bottom-color: var(--line-strong); }
   .pf-body :global(td:not(:first-child)), .pf-body :global(th:not(:first-child)) { text-align: right; white-space: nowrap; }
   /* Case write-ups: sub-headings, labelled facts (dl), lists and real screens. */
+  /* Anchored headings stop below the sticky header. */
+  .pf-body :global([id]) { scroll-margin-top: 5rem; }
   .pf-body :global(h3) { margin: 2rem 0 .6rem; font: 800 clamp(1.05rem, 1.8vw, 1.2rem)/1.4 var(--display); letter-spacing: -.01em; }
   .pf-body :global(ul), .pf-body :global(ol) { margin: 0 0 1rem; padding-left: 1.2rem; }
   .pf-body :global(li) { margin: .3rem 0; line-height: 1.75; }
@@ -84,6 +110,15 @@ const stage = stageLabel(project);
   .pf-body :global(figure) { margin: 1.25rem 0 1.5rem; }
   .pf-body :global(figure img) { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
   .pf-body :global(figcaption) { margin-top: .5rem; color: var(--faint); font-size: .85rem; }
+  /* A case's headline result: the key figures first, large, before the detail. */
+  .pf-body :global(.pf-case-kind) { margin: -.2rem 0 .8rem; color: var(--faint); font-size: .9rem; }
+  .pf-body :global(.pf-result) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 1.25rem; border-block: 1px solid var(--line); }
+  .pf-body :global(.pf-result > div) { display: grid; align-content: start; gap: .3rem; padding: .9rem 1rem .95rem 0; }
+  .pf-body :global(.pf-result > div + div) { padding-left: 1rem; border-left: 1px solid var(--line); }
+  .pf-body :global(.pf-result span) { color: var(--faint); font: 700 .8rem var(--body); }
+  .pf-body :global(.pf-result strong) { font: 800 clamp(1.25rem, 2.6vw, 1.6rem)/1.25 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; word-break: keep-all; }
+  .pf-body :global(.pf-result small) { color: var(--muted); font-size: .86rem; line-height: 1.55; }
+  .pf-body :global(code) { padding: .05rem .35rem; border: 1px solid var(--line-strong); border-radius: 4px; font: 600 .95em var(--mono); }
   .pf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: clamp(2.5rem, 5vw, 3.5rem); padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .pf-actions .btn { min-height: 3.1rem; }
   .pf-stage { color: var(--muted); font-size: .9rem; }
@@ -92,5 +127,12 @@ const stage = stageLabel(project);
     .pf-summary > div + div { padding-left: 0; border-left: 0; }
     .pf-actions .btn { flex: 1 1 100%; }
     .pf-body :global(dl > div) { grid-template-columns: 1fr; gap: 0; }
+    .pf-stats { grid-template-columns: 1fr; }
+    .pf-stats li + li { border-left: 0; border-top: 1px solid var(--line); }
+    .pf-stats a, .pf-stats li:first-child a { grid-template-columns: 7.5rem minmax(0, 1fr); align-items: baseline; padding: .8rem 0; }
+    .pf-body :global(.pf-result) { grid-template-columns: 1fr; }
+    .pf-body :global(.pf-result > div + div) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .pf-body :global(table) { font-size: .88rem; }
+    .pf-body :global(td:not(:first-child)), .pf-body :global(th:not(:first-child)) { white-space: normal; }
   }
 </style>

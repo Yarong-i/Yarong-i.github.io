@@ -77,7 +77,8 @@ const headline = marketDate ? marketDate.toLocaleDateString('ko-KR', { timeZone:
   {/* Featured projects, newest first: Yarong Balance Lab, then 폐품 공장, 롱야봇, 윤슬. */}
   <section id="balance-lab" class="d-game shell" aria-labelledby="lab-title">
     <div><p class="d-eyebrow">게임 경제 도구 · {stageLabel(lab)}</p>
-      <h2 id="lab-title">{lab.data.title}</h2><p class="d-sub">{lab.data.tagline}</p>
+      {/* Always two lines, "Balance Lab" kept together: Yarong / Balance Lab. */}
+      <h2 id="lab-title">{lab.data.title.split(' ')[0]}<br /><span class="d-keep">{lab.data.title.split(' ').slice(1).join(' ')}</span></h2><p class="d-sub">{lab.data.tagline}</p>
       <p class="d-now">{lab.data.summary}</p>
       <ul class="tag-list">{lab.data.highlights.map((t) => <li class="tag">{t}</li>)}</ul>
       <div class="d-actions"><a class="d-btn d-btn-main" href={`/projects/${lab.id}/`}>프로젝트 소개</a>
@@ -261,6 +262,7 @@ const headline = marketDate ? marketDate.toLocaleDateString('ko-KR', { timeZone:
   .d-game h2, .d-bot-text h2, .d-dev-text h2 { margin: .3rem 0; font: 800 clamp(2.5rem, 5vw, 5rem)/1.1 var(--d-font); letter-spacing: -.05em; }
   .d-game .d-actions { margin-top: 1rem; }
   .d-game .tag-list { margin-top: 1rem; }
+  .d-keep { white-space: nowrap; }
   .d-game figure { margin: 0; }
   .d-game figure a { display: block; overflow: hidden; border-radius: .75rem; cursor: zoom-in; }
   .d-game img { display: block; width: 100%; height: auto; }

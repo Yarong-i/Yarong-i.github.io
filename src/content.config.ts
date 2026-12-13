@@ -126,12 +126,18 @@ const portfolios = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/portfolios' }),
   schema: z.object({
     title: z.string(),
+    // Optional one-line description under the title.
+    subtitle: z.string().optional(),
     kind: z.string(),
     recordedAt: z.coerce.date().optional(),
     technologies: z.array(z.string()).default([]),
     goal: z.string(),
     role: z.string(),
     current: z.string(),
+    // Optional key figures shown in one row under the summary; each links to the part of the body that backs it.
+    stats: z.array(z.object({ value: z.string(), label: z.string(), href: z.string() })).default([]),
+    // Optional shortcuts to the body's sections (and outside links such as the repository).
+    jumps: z.array(z.object({ label: z.string(), href: z.string() })).default([]),
   }),
 });
 

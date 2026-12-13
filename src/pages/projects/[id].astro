@@ -319,6 +319,11 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
   .intro-body :global(th) { color: var(--faint); font: 600 .82rem var(--body); border-bottom-color: var(--line-strong); }
   .intro-body :global(td:not(:first-child)), .intro-body :global(th:not(:first-child)) { text-align: right; }
   .intro-body :global(.btn) { min-height: 3.1rem; margin-top: .5rem; }
+  .intro-body :global(h3) { margin: 1.75rem 0 .6rem; font: 700 clamp(1.05rem, 1.6vw, 1.2rem) var(--display); }
+  .intro-body :global(figure) { margin: 1.25rem 0 1.5rem; }
+  .intro-body :global(figure a) { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #000; }
+  .intro-body :global(figure img) { display: block; width: 100%; height: auto; }
+  .intro-body :global(figcaption) { margin-top: .5rem; color: var(--faint); font-size: .85rem; }
   .intro-section { margin-top: clamp(2.5rem, 5vw, 3.5rem); padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .intro-section h2 { margin: 0 0 1rem; font: 800 clamp(1.25rem, 2vw, 1.55rem) var(--display); letter-spacing: -.02em; }
   .feature-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; margin: 0; padding: 0; list-style: none; }
