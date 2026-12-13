@@ -105,7 +105,7 @@ jumps:
 
 <div class="pf-result">
   <div><span>수정 전</span><strong>10회 중 5회 데이터 유실</strong><small>CPU 8배 저속 환경</small></div>
-  <div><span>수정 후</span><strong>60회 모두 정상 복원</strong><small>저장 완료 표시 후 새로고침. 일반 환경 30회, CPU 8배 저속 환경 30회</small></div>
+  <div><span>수정 후</span><strong>30회 모두 정상 복원</strong><small>CPU 8배 저속 환경, 저장 완료 표시 이후</small></div>
 </div>
 
 <dl>

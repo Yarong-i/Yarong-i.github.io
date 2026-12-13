@@ -1,5 +1,6 @@
 ---
 title: Yarong Balance Lab
+titleKeep: [Yarong, Balance Lab]
 summary: "게임 경제를 설계하고 가상 플레이어의 성장을 시뮬레이션해, 원하는 플레이 시간에 맞는 설비 가격과 수익 설정을 자동으로 찾는 오픈소스 도구입니다."
 tagline: "게임 경제 시뮬레이터 및 자동 밸런싱 도구"
 category: Game Design

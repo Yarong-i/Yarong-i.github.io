@@ -6,6 +6,9 @@ const projects = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/projects' }),
   schema: z.object({
     title: z.string(),
+    // Optional: the title in pieces that must not be split across lines (e.g. [Yarong, Balance Lab] so a two-line
+    // title reads "Yarong / Balance Lab"). Without it the title wraps normally.
+    titleKeep: z.array(z.string()).optional(),
     // Another name the project has been known by (shown small under the title).
     alias: z.string().optional(),
     // Latest short introduction. `description` keeps the original one-line description.

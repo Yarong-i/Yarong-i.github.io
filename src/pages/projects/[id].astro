@@ -112,7 +112,7 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
     <article class="page shell intro-page">
       <a class="eyebrow" href="/projects">← Projects</a>
       <p class="intro-kicker">{data.category && `${data.category} · `}프로젝트 소개</p>
-      <h1 class="intro-title">{data.title}</h1>
+      <h1 class="intro-title">{data.titleKeep ? data.titleKeep.map((part, i) => <>{i > 0 && ' '}<span class="title-keep">{part}</span></>) : data.title}</h1>
       {data.alias && <p class="intro-alias">{data.alias}</p>}
       <p class="intro-tagline">{data.tagline}</p>
       {data.wip?.question && (
@@ -281,6 +281,7 @@ const hasRecord = data.progress.length > 0 || data.result || data.reason || data
   .intro-page { max-width: 64rem; }
   .intro-kicker { margin: 1.5rem 0 .5rem; color: var(--faint); font: 600 .8rem var(--body); letter-spacing: .04em; }
   .intro-title { margin: 0; font: 800 clamp(2.6rem, 6vw, 4.6rem)/1 var(--display); letter-spacing: -.05em; }
+  .title-keep { white-space: nowrap; }
   .intro-alias { margin: .5rem 0 0; color: var(--faint); font: 500 .95rem var(--body); }
   .intro-tagline { max-width: 40rem; margin: 1.25rem 0 0; font: 600 clamp(1.25rem, 2.6vw, 1.75rem)/1.4 var(--display); letter-spacing: -.02em; }
   /* A research project's key question: larger type with a starting rule, no card. */
