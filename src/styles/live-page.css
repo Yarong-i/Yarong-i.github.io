@@ -50,6 +50,26 @@
 .live-page .lp-account dd { margin: .2rem 0 0; font: 800 clamp(1.3rem, 2.4vw, 1.7rem)/1.15 var(--display); font-variant-numeric: tabular-nums; }
 .live-page .lp-account-period { margin: 0; color: var(--faint); font-size: .78rem; }
 @media (max-width: 640px) { .live-page .lp-account dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.live-page .lp-months { display: grid; gap: .4rem; margin-top: .6rem; }
+.live-page .lp-months h3 { margin: 0; color: var(--muted); font: 700 .8rem var(--body); letter-spacing: .06em; }
+.live-page .lp-months table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.live-page .lp-months thead th { padding: 0 0 .35rem; color: var(--faint); font: 600 .74rem var(--body); text-align: left; border-bottom: 1px solid var(--line-strong); }
+.live-page .lp-months th, .live-page .lp-months td { padding: .5rem 0; vertical-align: top; text-align: left; }
+.live-page .lp-months th + th, .live-page .lp-months td, .live-page .lp-months th + td { padding-left: .9rem; }
+.live-page .lp-months .num { text-align: right; white-space: nowrap; }
+.live-page .lp-months tbody tr + tr { border-top: 1px solid var(--line); }
+.live-page .lp-months tbody td.num { font: 700 1rem/1.3 var(--body); }
+.live-page .lp-months .month { font: 700 .95rem/1.3 var(--body); white-space: nowrap; }
+.live-page .lp-months .month small { display: block; color: var(--faint); font: 500 .74rem/1.3 var(--body); }
+@media (max-width: 640px) {
+  .live-page .lp-months thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .live-page .lp-months tbody, .live-page .lp-months tr { display: grid; }
+  .live-page .lp-months tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem .75rem; padding: .6rem 0; }
+  .live-page .lp-months th, .live-page .lp-months td, .live-page .lp-months th + td { padding: 0; }
+  .live-page .lp-months .month { grid-column: 1 / -1; }
+  .live-page .lp-months td.num { text-align: left; }
+  .live-page .lp-months td::before { content: attr(data-label); display: block; color: var(--faint); font: 500 .74rem/1.3 var(--body); }
+}
 .live-page .perf-label { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin: 0; color: var(--faint); font-size: .78rem; }
 .live-page .perf-label strong { color: var(--text); font: 700 .82rem var(--body); }
 .live-page .lp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

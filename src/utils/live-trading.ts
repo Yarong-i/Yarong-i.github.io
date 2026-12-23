@@ -71,7 +71,17 @@ export const capitalSchema = z.object({
   // With carried shares: realized net (net), unrealized at the close, their total, shares carried, valuation state.
   unrealized: z.number().optional(), total: z.number().optional(), carriedQty: number.int().optional(),
   valuation: z.enum(['none', 'confirmed', 'provisional', 'stale']).optional(), priceDate: z.iso.date().nullable().optional(),
+  // Calendar months (KST), newest first: Π(1 + daily return) − 1 and that product's MDD. The goal is a comparison only.
+  monthNow: z.string().regex(/^\d{4}-\d{2}$/).optional(), monthGoalPct: z.number().optional(),
+  months: z.array(z.object({
+    month: z.string().regex(/^\d{4}-\d{2}$/), from: z.iso.date().nullable(), through: z.iso.date().nullable(), days: number.int(),
+    net: z.number().nullable(), pct: z.number().nullable(), mddPct: z.number().nullable(),
+    status: z.enum(['open', 'closed', 'hold']), partial: z.boolean(), goalMet: z.boolean().nullable(),
+  })).optional(),
 });
+export const MONTH_STATUS = { open: '진행 중', closed: '마감', hold: '평가 보류' } as const;
+/** The current month's row, if the server sent months. */
+export const monthNow = (c: Capital | null | undefined) => c?.months?.find((m) => m.month === c.monthNow) ?? null;
 /** Carried shares in the figures: the totals include unrealized P&L at the close. */
 export const capitalCarries = (c: Capital | null | undefined) => Boolean(c && ((c.carriedQty ?? 0) > 0 || (c.unrealized ?? 0) !== 0));
 export const VALUATION_LABEL = { none: '', confirmed: '평가 확정', provisional: '잠정 종가 · 다음 거래일 확정', stale: '직전 가격 사용' } as const;

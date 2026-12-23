@@ -3,7 +3,7 @@
 // Every value is escaped. A confirmed 0 is a number; something with no record is '—' (never a made-up 0원 or "거래 없음").
 // Gains are red and losses blue, as in the picks table; 0 and unknown stay neutral.
 import { modelArchive, modelWaiting, positions, type LiveModel } from './live-models';
-import { capitalCarries, labels, formatTime, dayResults } from './live-trading';
+import { capitalCarries, labels, formatTime, dayResults, monthNow } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { z } from 'astro/zod';
 type Snapshot = z.infer<typeof snapshotSchema>;
@@ -36,6 +36,13 @@ export const pnlHtml = (v: number | null | undefined, known = true) => {
 };
 export const pctHtml = (v: number | null | undefined) => (v === null || v === undefined ? `<span class="lt-flat">${DASH}</span>`
   : `<span class="${v > 0 ? 'lt-up' : v < 0 ? 'lt-down' : 'lt-flat'}">${v > 0 ? '+' : ''}${esc(v.toFixed(2))}%</span>`);
+// This month's return on the same basis (the server's month row); '—' whenever the cumulative rate is not shown.
+function monthItem(capital: import('./live-trading').Capital | null, show: boolean) {
+  const m = show ? monthNow(capital) : null;
+  if (!capital?.monthNow) return '';
+  const value = m?.pct != null ? pctHtml(m.pct) : m?.status === 'hold' ? '평가 보류' : show && m ? '집계 전' : DASH;
+  return `<div><dt>이번 달(${Number(capital.monthNow.slice(5))}월) 수익률</dt><dd>${value}</dd></div>`;
+}
 // The rate is the server's return on the operating base, shown only for the same closing date as the net P&L.
 export function performancePair(c: import('./live-cumulative').Cum | null, capital: import('./live-trading').Capital | null = null) {
   const confirmed = c?.state === 'confirmed' ? c : null;
@@ -43,14 +50,14 @@ export function performancePair(c: import('./live-cumulative').Cum | null, capit
     const note = `${capital.since.replaceAll('-', '.')} – ${capital.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후 · 평가손익 포함`
       + (capital.pendingFrom ? ` · ${capital.why ?? '확인 중'}` : '');
     return `<dl class="lt-pair"><div><dt>누적 종합손익</dt><dd>${pnlHtml(capital.total)}</dd></div>
-    <div><dt>누적 실전 수익률</dt><dd>${pctHtml(capital.pct)}</dd></div></dl>
+    <div><dt>누적 실전 수익률</dt><dd>${pctHtml(capital.pct)}</dd></div>${monthItem(capital, true)}</dl>
     <small class="lt-period">${esc(note)}</small>`;
   }
   const rate = confirmed && capital?.through === confirmed.through ? capital.pct : null;
   const period = confirmed ? `${confirmed.since.replaceAll('-', '.')} – ${confirmed.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후`
     + (confirmed.pendingFrom ? ` · ${confirmed.why}` : '') : c?.why ?? '공개 마감 기록 확인 중';
   return `<dl class="lt-pair"><div><dt>누적 순손익</dt><dd>${confirmed ? pnlHtml(confirmed.net) : '집계 대기'}</dd></div>
-    <div><dt>누적 실전 수익률</dt><dd>${rate !== null ? pctHtml(rate) : '—'}</dd></div></dl>
+    <div><dt>누적 실전 수익률</dt><dd>${rate !== null ? pctHtml(rate) : '—'}</dd></div>${monthItem(capital, rate !== null)}</dl>
     <small class="lt-period">${esc(period)}</small>`;
 }
 

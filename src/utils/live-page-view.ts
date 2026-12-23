@@ -3,7 +3,7 @@
 // that date's operating model (embedded at build); the trading part from the live archive. They are linked only by
 // date + operating model + ticker; without that evidence the page says 미연동. Live P&L is never the mock P&L.
 import type { z } from 'astro/zod';
-import { formatTime, labels, capitalCarries, VALUATION_LABEL } from './live-trading';
+import { formatTime, labels, capitalCarries, VALUATION_LABEL, MONTH_STATUS, type Capital } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { LiveResearchDay } from './live-research';
 import {
@@ -112,6 +112,7 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
         <div><dt>평가가격 기준일 <small>${esc(VALUATION_LABEL[cap.valuation ?? 'none'])}</small></dt><dd>${cap.priceDate ? esc(dot(cap.priceDate)) : DASH}</dd></div>` : ''}
       </dl>
       <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
+      ${monthsHtml(cap)}
     </section>` : '';
   return `<div class="lp-today">
     ${account}
@@ -124,12 +125,34 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
       <p><strong>누적 매도분 원가 대비 수익률</strong> 실전 시작일부터의 실현손익 합 ÷ 지금까지 매도된 수량의 매입원가 합. 날짜별 수익률을 곱해 잇지 않습니다.</p>
       <p><strong>누적 실전 수익률(운용 기준금액 대비)</strong> 거래일마다 비용 차감 후 순손익을 그날 첫 주문 전에 조회한 운용 기준금액(증권사 미수없는매수금액, 쓰지 않은 현금 포함)으로 나누고, 날짜별로 곱해 이은 값입니다. 매수하지 않은 날은 0%입니다. 날마다 그날의 기준금액을 쓰므로 거래일 사이에 계좌의 다른 자금이 움직여도 손익으로 세지 않습니다. 계좌 전체 수익률이나 시간가중수익률(TWR)이 아니며, 기준금액 자체는 공개하지 않습니다.</p>
       <p><strong>매도분 매입원가 대비 순이익률</strong> 비용 차감 후 누적 순손익 ÷ 매도된 수량의 매입원가 합. 같은 돈을 여러 번 쓰면 원가가 계속 쌓이므로 자금 성장률을 직접 나타내지는 않습니다.</p>
+      <p><strong>월간 수익률</strong> 그 달(한국 시간) 거래일의 (1 + 일별 수익률)을 곱하고 1을 뺀 값입니다. 일별 수익률은 위 누적 실전 수익률과 같은 값이라, 달마다 곱해 이으면 누적 수익률과 같습니다. 월간 순손익은 그 달 성과 손익의 합으로, 이월 평가손익은 값이 움직인 달에 한 번만 들어갑니다. 월간 최대낙폭은 전월 마감을 출발점으로 그 달 안에서만 잽니다. 이번 달은 진행 중이며, 목표 달성 여부는 그 달이 마감된 뒤에만 표시합니다. 월 3%는 비교용 기준이며 매매나 주문 조건에 쓰지 않습니다.</p>
       <p><strong>최대낙폭</strong> 위 누적 지수가 마감 기준 최고점에서 가장 크게 내려간 폭입니다.</p>
       <p><strong>이월 보유가 있을 때</strong> 그날 성과 = 비용 차감 후 실현손익 + 마감 평가손익 − 전일 마감 평가손익이고, 분모는 그날 기준금액에 전일 이월분의 전일 마감 평가액을 더합니다. 평가가격은 장 마감 후 증권사 시세(잠정)이며 다음 거래일 정규장 확정 종가로 확인하고, 다르면 고쳐 다시 계산합니다. 거래정지는 날짜를 밝힌 직전 가격을 쓰고, 기업행사 등으로 가격이 이어지지 않으면 평가를 보류합니다. 아직 내지 않은 매도 수수료와 세금은 넣지 않습니다.</p>
       <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 당일 청산 수익률은 비용 전이며, 누적 수익률의 비용 기준은 모델별 집계에 표시합니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
     </div></details>
     <p class="links">${date ? `<a class="go" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a>` : ''}<a class="go quiet" href="#records">날짜별 기록 <span aria-hidden="true">→</span></a></p>
   </div>`;
+}
+
+// Month rows from the server, newest first. The goal is shown as decided only for a closed month.
+function monthsHtml(cap: Capital) {
+  if (!cap.months?.length) return '';
+  const goal = cap.monthGoalPct ?? 3;
+  const rows = cap.months.map((m) => {
+    const [y, mo] = m.month.split('-');
+    const verdict = m.status !== 'closed' || m.goalMet === null ? '확정 전' : m.goalMet ? '달성' : '미달';
+    return `<tr><th scope="row" class="month">${esc(`${y}년 ${Number(mo)}월`)}${m.partial && m.from ? `<small>부분 운용 · ${esc(dot(m.from))}부터</small>` : ''}</th>
+      <td class="num" data-label="월간 순손익">${pnlHtml(m.net)}</td>
+      <td class="num" data-label="월간 수익률">${pctHtml(m.pct)}</td>
+      <td class="num" data-label="월간 최대낙폭">${pctHtml(m.mddPct)}</td>
+      <td data-label="월 목표 ${esc(goal)}%">${esc(verdict)}</td>
+      <td data-label="집계 상태">${tagText(MONTH_STATUS[m.status], m.status === 'open')}</td></tr>`;
+  }).join('');
+  return `<div class="lp-months"><h3>월별 성과</h3>
+    <table><caption class="sr-only">월별 실전 성과 (최신순)</caption>
+      <thead><tr><th scope="col">연월</th><th scope="col" class="num">월간 순손익</th><th scope="col" class="num">월간 수익률</th><th scope="col" class="num">월간 최대낙폭</th><th scope="col">월 목표 ${esc(goal)}%</th><th scope="col">집계 상태</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    <p class="lp-account-period">비용 차감 후 · 이월 평가손익 변동 포함 · 월 목표 ${esc(goal)}%는 비교용이며 매매에 쓰지 않습니다.</p></div>`;
 }
 
 // ---------------------------------------------------------------- 날짜별 기록
