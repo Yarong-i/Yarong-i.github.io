@@ -145,7 +145,7 @@ function monthsHtml(cap: Capital) {
       <td class="num" data-label="월간 순손익">${pnlHtml(m.net)}</td>
       <td class="num" data-label="월간 수익률">${pctHtml(m.pct)}</td>
       <td class="num" data-label="월간 최대낙폭">${pctHtml(m.mddPct)}</td>
-      <td data-label="월 목표 ${esc(goal)}%">${esc(verdict)}</td>
+      <td class="goal" data-label="월 목표 ${esc(goal)}%">${esc(verdict)}</td>
       <td data-label="집계 상태">${tagText(MONTH_STATUS[m.status], m.status === 'open')}</td></tr>`;
   }).join('');
   return `<div class="lp-months"><h3>월별 성과</h3>

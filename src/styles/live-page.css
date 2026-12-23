@@ -67,6 +67,7 @@
   .live-page .lp-months tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem .75rem; padding: .6rem 0; }
   .live-page .lp-months th, .live-page .lp-months td, .live-page .lp-months th + td { padding: 0; }
   .live-page .lp-months .month { grid-column: 1 / -1; }
+  .live-page .lp-months .goal { grid-column: span 2; }
   .live-page .lp-months td.num { text-align: left; }
   .live-page .lp-months td::before { content: attr(data-label); display: block; color: var(--faint); font: 500 .74rem/1.3 var(--body); }
 }
