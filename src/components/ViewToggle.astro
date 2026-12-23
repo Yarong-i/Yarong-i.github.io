@@ -1,0 +1,37 @@
+---
+// 1순위 / 2순위 and 비용 전 / 비용 후 추정. Every copy on the page switches the same view, so the table and the graph
+// always show the same rank on the same basis. Elements marked data-rank-view / data-cost-view hold each version;
+// without JavaScript the first choice before costs is shown.
+const groups = [
+  { key: 'rank', label: '추천 순위', options: [['1', '1순위'], ['2', '2순위']] },
+  { key: 'cost', label: '비용 기준', options: [['gross', '비용 전'], ['net', '비용 후 추정']] },
+];
+---
+<div class="view-toggle">
+  {groups.map((g) => (
+    <div role="group" aria-label={g.label}>
+      {g.options.map(([value, text], i) => <button type="button" data-view-key={g.key} data-view-value={value} aria-pressed={i === 0 ? 'true' : 'false'}>{text}</button>)}
+    </div>
+  ))}
+</div>
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-view-key]')];
+  for (const button of buttons) button.addEventListener('click', () => {
+    const { viewKey, viewValue } = button.dataset;
+    document.documentElement.setAttribute(`data-view-${viewKey}`, viewValue!);
+    for (const b of buttons) if (b.dataset.viewKey === viewKey) b.setAttribute('aria-pressed', String(b.dataset.viewValue === viewValue));
+  });
+</script>
+<style>
+  .view-toggle { display: flex; flex-wrap: wrap; gap: .5rem .75rem; }
+  [role='group'] { display: inline-flex; border: 1px solid var(--line-strong); border-radius: .5rem; overflow: hidden; }
+  button { min-height: 2.75rem; padding: .3rem .85rem; border: 0; background: transparent; color: var(--muted); font: 700 .88rem var(--body); cursor: pointer; }
+  button + button { border-left: 1px solid var(--line-strong); }
+  button[aria-pressed='true'] { background: var(--text); color: #08090B; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
+  button[aria-pressed='true']:focus-visible { outline-color: #08090B; }
+</style>
+<style is:global>
+  html:not([data-view-rank='2']) [data-rank-view='2'], html[data-view-rank='2'] [data-rank-view='1'],
+  html:not([data-view-cost='net']) [data-cost-view='net'], html[data-view-cost='net'] [data-cost-view='gross'] { display: none !important; }
+</style>

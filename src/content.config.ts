@@ -181,6 +181,8 @@ const pctOrNull = z.number().nullable().optional();
 const exposureDay = z.object({ dayPct: pctOrNull, cumPct: pctOrNull });
 // One day of a mock strategy as the research system published it that day (its ledger), never computed here.
 // executed = the research system's own record that the mock buy happened (not the rule check on this site).
+// net: the same figure after ESTIMATED costs (the live account's fee rate and that day's sell tax), from the source too.
+const netFigures = z.object({ dayPct: pctOrNull, cumPct: pctOrNull }).optional();
 const strategyDay = z.object({
   executed: z.boolean(),
   category: z.string().optional(),
@@ -191,6 +193,11 @@ const strategyDay = z.object({
   cumPct: pctOrNull,
   dayPending: z.string().optional(),
   cumPending: z.string().optional(),
+  net: netFigures,
+  // Second choice only: the prices its return is made of (the first choice's are in postmarket.results).
+  open: z.number().optional(),
+  close: z.number().optional(),
+  priceBasis: z.string().optional(),
   exposures: z.record(z.string(), exposureDay).optional(),
   asOf: z.string(),
   startDate: z.string().optional(),
@@ -236,7 +243,8 @@ const modelRun = z.object({
     detail: z.string().optional(),
     results: z.array(priceResult).default([]),
   }).default({ status: 'pending', results: [] }),
-  strategy: z.object({ base: strategyDay.optional(), filter10: strategyDay.optional() }).optional(),
+  // second: the final second choice of the same morning (research record from 2026-12-23, filled back to each start).
+  strategy: z.object({ base: strategyDay.optional(), second: strategyDay.optional(), filter10: strategyDay.optional() }).optional(),
   // Earlier published versions of postmarket and strategy, each with when it was replaced (kept, not shown).
   postmarketHistory: z.array(z.object({ replacedAt: z.string(), revision: z.string().nullable().optional() })
     .passthrough()).default([]),
@@ -262,7 +270,9 @@ const research = defineCollection({
 });
 
 // Confirmed cumulative mock-strategy results per model, as reported by the research system.
-// base = buy the model's first-ranked pick; filter10 = the same pick only when its score is 10 or more.
+// base = buy the model's first-ranked pick; second = its final second-ranked pick; filter10 = the same pick only when its score is 10 or more.
+const rankFigures = z.object({ meanPct: pctOrNull, medianPct: pctOrNull, winPct: pctOrNull, profitFactor: pctOrNull,
+  mddPct: pctOrNull, exBest3Pct: pctOrNull });
 const performance = defineCollection({
   loader: glob({ pattern: '**/*.json', base: performanceBase }),
   schema: z.object({
@@ -270,13 +280,17 @@ const performance = defineCollection({
     label: z.string().optional(),
     short: z.string().optional(),
     role: z.enum(['operating', 'comparison']).optional(),
-    strategy: z.enum(['base', 'filter10']),
+    strategy: z.enum(['base', 'second', 'filter10']),
     asOf: z.coerce.date(),
     // The model's own first ledger day. Models with different start dates are not a same-period comparison.
     startDate: z.coerce.date().optional(),
     // null: not computable yet (a missing price inside the period); cumulativePending says which day and why.
     cumulativePct: z.number().nullable(),
     dayPct: z.number().nullable().optional(),
+    net: netFigures,
+    // Counts over every trading day; rates and means over the days this rank had a priced pick.
+    stats: z.object({ days: z.number(), picks: z.number(), none: z.number(), failed: z.number(), open: z.number(),
+      smallSample: z.boolean(), gross: rankFigures, net: rankFigures }).optional(),
     cumulativePending: z.string().optional(),
     dayPending: z.string().optional(),
     exposures: z.record(z.string(), z.object({ cumulativePct: pctOrNull, dayPct: pctOrNull })).optional(),

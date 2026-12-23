@@ -4,11 +4,11 @@ import ResearchToday from '../../components/ResearchToday.astro';
 import {
   EXPOSURES, FILTER_SCORE, POSTMARKET_LABEL, premarketState, STRATEGY_LABEL,
   displayName, formatPct, formatResearchDate, formatStamp, getPerformance, getResearchDays, isoDay, isPct, modelSlug, modelsIn,
-  monthDay, tableNames } from '../../utils/research';
+  monthDay, tableNames, type StrategyKey } from '../../utils/research';
 const days = await getResearchDays();
 const performance = await getPerformance();
 const models = modelsIn(days);
-const perf = (model: string, strategy: 'base' | 'filter10') => performance.find((p) => p.data.model === model && p.data.strategy === strategy);
+const perf = (model: string, strategy: StrategyKey) => performance.find((p) => p.data.model === model && p.data.strategy === strategy);
 const runsOf = (model: string) => days.flatMap((d) => d.data.models).filter((m) => m.model === model);
 // Each model's own ledger start. Models added later start later: cards are grouped by start date so that a
 // cumulative since 11.06 is never set next to one since 11.27 as if they covered the same period.
@@ -28,6 +28,8 @@ const nameOf = (model: string) => {
   const run = days.flatMap((d) => d.data.models).find((m) => m.model === model);
   return run ? displayName(run) : model;
 };
+const STAT_ROWS = [['하루 평균', 'meanPct', 'pct'], ['하루 중앙값', 'medianPct', 'pct'], ['승률', 'winPct', 'share'], ['Profit Factor', 'profitFactor', 'ratio'],
+  ['최대낙폭', 'mddPct', 'pct'], ['최고 3일 제외 누적', 'exBest3Pct', 'pct']] as const;
 const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
 ---
 <BaseLayout title="주식 연구 — YARONG" description="모델별 장전 추천과 점수, 장후 결과, 모의 전략 성과를 날짜별로 기록합니다.">
@@ -52,6 +54,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
       <div class="section-head"><h2 id="strategy-h">모의 전략 성과</h2></div>
       <dl class="rules">
         <div><dt>{STRATEGY_LABEL.base}</dt><dd>모델의 1순위 추천을 매수합니다.</dd></div>
+        <div><dt>{STRATEGY_LABEL.second}</dt><dd>그날 점검을 마친 최종 2순위를 같은 방식으로 따로 기록합니다. 없는 날은 현금이며, 실전 매매에는 쓰지 않습니다.</dd></div>
         <div><dt>{STRATEGY_LABEL.filter10}</dt><dd>같은 1순위 추천이 {FILTER_SCORE}점 이상일 때만 매수합니다. {FILTER_SCORE}점은 매수 조건이며, {FILTER_SCORE}점 미만 추천도 모두 공개합니다.</dd></div>
       </dl>
       {models.length > 0 ? groups.map((group) => (
@@ -62,7 +65,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
             <div class="perf-model">
               <h3>{nameOf(model)} {roleOf(model) && <span class:list={['role', roleOf(model)]}>{roleOf(model) === 'operating' ? '운영' : '비교용 모의 운용'}</span>} <small>{model}</small></h3>
               <ul>
-                {(['base', 'filter10'] as const).map((key) => {
+                {(['base', 'second', 'filter10'] as const).map((key) => {
                   const p = perf(model, key);
                   return (
                     <li>
@@ -74,6 +77,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
                             : <strong class="pending">미완료</strong>}
                           {!isPct(p.data.cumulativePct) && p.data.cumulativePending && <small class="warn">{p.data.cumulativePending}</small>}
                           <small>누적 {p.data.startDate ? `${md(p.data.startDate)}~` : ''}{md(p.data.asOf)} 기준{p.data.tradingDays !== undefined && ` · 거래일 ${p.data.tradingDays}`}{p.data.trades !== undefined && ` · 모의 매수 ${p.data.trades}회`}</small>
+                          {isPct(p.data.net?.cumPct) && <small>비용 후 추정 {formatPct(p.data.net.cumPct)}</small>}
                           {p.data.exposures && (
                             <span class="exposures" aria-label="노출별 누적">
                               {EXPOSURES.map((e) => {
@@ -84,6 +88,23 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
                           )}
                           {p.data.includesProvisional.length > 0 && <small class="warn">잠정 종가 포함: {p.data.includesProvisional.map((d) => d.slice(5).replace('-', '.')).join(', ')} (다음 거래일 확정)</small>}
                           {p.data.unverifiedCorrections.length > 0 && <small class="warn">KRX 공식 미대조 정정 종가 포함: {p.data.unverifiedCorrections.map((d) => d.slice(5).replace('-', '.')).join(', ')}</small>}
+                          {p.data.stats && (
+                            <details class="stats">
+                              <summary>통계 {p.data.stats.smallSample && '· 표본 부족'}</summary>
+                              <table>
+                                <thead><tr><td></td><th scope="col">비용 전</th><th scope="col">비용 후 추정</th></tr></thead>
+                                <tbody>
+                                  {STAT_ROWS.map(([label, field, unit]) => (
+                                    <tr><th scope="row">{label}</th>{(['gross', 'net'] as const).map((k) => {
+                                      const v = p.data.stats![k][field];
+                                      return <td>{!isPct(v) ? '계산 불가' : unit === 'pct' ? formatPct(v) : unit === 'share' ? `${v.toFixed(1)}%` : v.toFixed(2)}</td>;
+                                    })}</tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              <small>거래일 {p.data.stats.days}일 중 추천 {p.data.stats.picks} · 추천 없음 {p.data.stats.none} · 실행 실패 {p.data.stats.failed} · 미확정 {p.data.stats.open}. 평균·중앙값·승률은 추천이 있던 날 기준이며, 추천이 30일보다 적으면 표본 부족으로 표시합니다.</small>
+                            </details>
+                          )}
                           <small>{p.data.basis} · 출처 {p.data.source}</small>
                         </span>
                       ) : (
@@ -153,7 +174,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
   .block { margin-top: clamp(3rem, 6vw, 4.5rem); }
   .section-head h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
 
-  .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 2rem; margin: 1.25rem 0; }
+  .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2rem; margin: 1.25rem 0; }
   .rules dt { font-weight: 700; }
   .rules dd { margin: .2rem 0 0; color: var(--muted); font-size: .92rem; }
   .perf-group + .perf-group { margin-top: 1.75rem; }
@@ -169,8 +190,14 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
   .perf-model h3 { margin: 0 0 .4rem; font: 700 .9rem var(--body); }
   .perf-model h3 small { color: var(--faint); font-weight: 500; }
   .perf-val small.warn { color: #F5C451; }
-  .perf-model ul { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
-  .perf-model li { display: grid; gap: .3rem; padding: .9rem 1rem .9rem 0; }
+  .perf-model ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--line); }
+  .stats summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; color: var(--muted); font: 600 .82rem var(--body); }
+  .stats summary::before { content: '+'; width: 1.1rem; }
+  .stats[open] summary::before { content: '−'; }
+  .stats table { border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; }
+  .stats th, .stats td { padding: .15rem .9rem .15rem 0; text-align: right; font-weight: 500; }
+  .stats tbody th { text-align: left; color: var(--muted); }
+  .perf-model li { display: grid; align-content: start; gap: .3rem; padding: .9rem 1rem .9rem 0; }
   .perf-model li + li { padding-left: 1rem; border-left: 1px solid var(--line); }
   .perf-name { color: var(--muted); font: 600 .85rem var(--body); }
   .perf-val { display: grid; gap: .15rem; }
@@ -202,7 +229,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
     .days > li { grid-template-columns: 1fr; }
     .runs a { grid-template-columns: 1fr; }
   }
-  @media (max-width: 520px) {
+  @media (max-width: 860px) {
     .perf-model ul { grid-template-columns: 1fr; }
     .perf-model li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   }

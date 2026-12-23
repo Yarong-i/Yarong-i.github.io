@@ -60,6 +60,22 @@ const resultCore = (r) => ({ ticker: r.ticker, status: r.status, open: r.open ??
 const stratCore = (s) => (s?.base ? { executed: s.base.executed, category: s.base.category ?? null,
   ticker: s.base.ticker ?? null, dayPct: s.base.dayPct ?? null, cumPct: s.base.cumPct ?? null, final: s.base.final } : null);
 const postCore = (pm, st) => ({ status: pm?.status ?? 'pending', results: (pm?.results ?? []).map(resultCore), strategy: stratCore(st) });
+// The second choice (strategy.second) is a record of its own: added quietly the first time (also for past days), and
+// when its stored values change later (provisional -> confirmed, corrected, restated) that is a revision like the first's.
+const secondCore = (s) => { const x = s?.second; return x ? { ticker: x.ticker ?? null, category: x.category ?? null, open: x.open ?? null,
+  close: x.close ?? null, dayPct: x.dayPct ?? null, cumPct: x.cumPct ?? null, final: x.final } : null; };
+function secondChange(before, after) {
+  const b = secondCore(before), a = secondCore(after);
+  if (!b || !a || same(b, a)) return '';
+  const parts = [];
+  if (b.close !== a.close) parts.push(`종가 ${wonText(b.close)} → ${wonText(a.close)}`);
+  if (b.dayPct !== a.dayPct) parts.push(`당일 ${pctText(b.dayPct)} → ${pctText(a.dayPct)}`);
+  if (b.cumPct !== a.cumPct) parts.push(`누적 ${pctText(b.cumPct)} → ${pctText(a.cumPct)}`);
+  if (b.final !== a.final) parts.push(a.final ? '성과 확정' : '성과 잠정');
+  return `2순위 ${a.ticker ?? ''} ${parts.join(' · ') || '기록 갱신'}`.replace('  ', ' ');
+}
+// An export made while the second-choice record could not be read has none: the stored one stays.
+const keepSecond = (old, next) => (next && old?.second && !next.second ? { ...next, second: old.second } : next);
 const bare = (s) => (s?.base ? { ...s, base: Object.fromEntries(Object.entries(s.base).filter(([k]) => k !== 'restatedBy')) } : s ?? null);
 const STATUS_KO = { confirmed: '확정', provisional: '잠정', unconfirmed: '미확인' };
 const wonText = (v) => (typeof v === 'number' ? `${v.toLocaleString('ko-KR')}원` : '없음');
@@ -126,11 +142,12 @@ for (const day of exp.days) {
   const dayChanges = [];
 
   for (const m of day.models) {
-    const { premarket: sourcePre, postmarket, strategy, runs = [], ...meta } = m;
+    const { premarket: sourcePre, postmarket, strategy: sourceStrategy, runs = [], ...meta } = m;
     const premarket = withReason(sourcePre);
     // Same model id, or the same source run (a record made before per-model run ids were kept).
     let entry = record.models.find((x) => x.model === m.model)
       ?? record.models.find((x) => runs.some((r) => (x.runs?.length ? x.runs : record.source.runs).includes(r) && r.startsWith('PREMARKET-')));
+    const strategy = keepSecond(entry?.strategy, sourceStrategy);
     if (!entry) {
       entry = { ...meta, runs, premarket, postmarket, ...(strategy ? { strategy } : {}) };
       record.models.push(entry);
@@ -191,7 +208,9 @@ for (const day of exp.days) {
       // corrected close, a day restated after a later correction. The earlier version is kept in
       // postmarketHistory with when it was replaced, and the change is named in the day's corrections.
       const before = postCore(old, entry.strategy), after = postCore(postmarket, strategy ?? entry.strategy);
-      if (!same(before, after)) {
+      const second = secondChange(entry.strategy, strategy);
+      if (second) dayChanges.push({ at: exp.exportedAt, ticker: `${m.model}:second`, note: `${m.short ?? m.model} 장후 값 갱신: ${second}` });
+      if (!same(before, after) || second) {
         entry.postmarketHistory ??= [];
         entry.postmarketHistory.push({ replacedAt: exp.exportedAt, revision: old.revision ?? null, postmarket: old,
                                        ...(entry.strategy ? { strategy: entry.strategy } : {}) });

@@ -108,7 +108,7 @@ const shortDay = (iso?: string) => (iso ? iso.slice(5).replace('-', '.') : '');
           <div class="strategy">
             <h3>모의 전략 비교</h3>
             <div class="strat-grid">
-              {(['base', 'filter10'] as const).map((key) => {
+              {(['base', 'second', 'filter10'] as const).map((key) => {
                 const s = run.strategy?.[key];
                 return (
                   <dl>
@@ -119,6 +119,7 @@ const shortDay = (iso?: string) => (iso ? iso.slice(5).replace('-', '.') : '');
                         never 0. Absent = this strategy is not linked. */}
                     <dd><span class="k">당일</span><span>{isPct(s?.dayPct) ? `${formatPct(s.dayPct)}${s.final ? '' : ' (잠정)'}` : s?.dayPending ? `미완료 · ${s.dayPending}` : s ? '미확인' : '미연동'}</span></dd>
                     <dd><span class="k">누적</span><span>{isPct(s?.cumPct) ? `${formatPct(s.cumPct)} · ${shortDay(s.startDate)}~${shortDay(s.asOf)}` : s?.cumPending ? `미완료 · ${s.cumPending}` : s ? '미확인' : '미연동'}</span></dd>
+                    {s?.net && isPct(s.net.cumPct) && <dd><span class="k">비용 후</span><span>{isPct(s.net.dayPct) ? `당일 ${formatPct(s.net.dayPct)} · ` : ''}누적 {formatPct(s.net.cumPct)} (추정)</span></dd>}
                     {s?.startDate && <dd><span class="k">평가 시작</span><span>{shortDay(s.startDate)}{s.tradingDays !== undefined && ` · 거래일 ${s.tradingDays}`}</span></dd>}
                     {s?.exposures && (
                       <dd class="exp"><span class="k">노출별</span>
@@ -140,7 +141,7 @@ const shortDay = (iso?: string) => (iso ? iso.slice(5).replace('-', '.') : '');
             {run.strategy?.base && !run.strategy.base.final && (
               <p class="provisional-note">이날 당일 값은 잠정 종가로 계산한 값입니다. 다음 거래일에 종가가 확정되면 종가·당일·누적 값이 확정 값으로 갱신되고, 바뀐 내용과 시각은 정정 이력에 남습니다.</p>
             )}
-            <p class="basis">매수 조건은 이 페이지의 규칙 확인이고, 모의 매수와 수익률은 연구 시스템 장부의 기록입니다. 잠정 값과 확인 상태는 각 항목에 표시합니다. {FILTER_SCORE}점은 필터 전략의 매수 조건일 뿐 추천 공개 여부와는 관계없습니다. 비용 전 · 실제 주문 아님.</p>
+            <p class="basis">매수 조건은 이 페이지의 규칙 확인이고, 모의 매수와 수익률은 연구 시스템 장부의 기록입니다. 잠정 값과 확인 상태는 각 항목에 표시합니다. {FILTER_SCORE}점은 필터 전략의 매수 조건일 뿐 추천 공개 여부와는 관계없습니다. 2순위 연구는 그날 점검 후 확정된 2순위의 모의 기록입니다. 당일·누적은 비용 전, 비용 후는 수수료와 세금을 뺀 추정이며 실제 주문이 아닙니다.</p>
           </div>
         </section>
       );
@@ -200,7 +201,7 @@ const shortDay = (iso?: string) => (iso ? iso.slice(5).replace('-', '.') : '');
 
   .strategy { margin-top: 1.5rem; padding: 1rem 1.1rem; border-radius: 14px; background: #0F1116; }
   .strategy h3 { margin: 0 0 .6rem; font: 700 .9rem var(--body); }
-  .strat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
+  .strat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.5rem; }
   .strat-grid dl { display: grid; align-content: start; gap: .3rem; margin: 0; }
   .strat-name { font: 700 .9rem var(--body); }
   .strat-grid dd { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .5rem; margin: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
@@ -215,7 +216,6 @@ const shortDay = (iso?: string) => (iso ? iso.slice(5).replace('-', '.') : '');
   @media (max-width: 860px) { .texts { grid-template-columns: 1fr; } }
   @media (max-width: 560px) {
     .prices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .strat-grid { grid-template-columns: 1fr; }
     .pick-head { grid-template-columns: minmax(0, 1fr) auto; }
     .order { grid-column: 1 / -1; }
   }

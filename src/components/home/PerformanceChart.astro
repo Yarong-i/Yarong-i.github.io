@@ -1,11 +1,13 @@
 ---
 import { performanceSeries, isoDay, formatPct, type Performance, type ResearchDay } from '../../utils/research';
+import ViewToggle from '../ViewToggle.astro';
 interface Props { days: ResearchDay[]; performance: Performance[]; }
 const { days, performance } = Astro.props;
-const { series } = performanceSeries(days, performance);
 const dates = days.filter(d => d.data.market === 'open').map(d => isoDay(d.data.date)).sort().slice(-5);
 const md = (d: string) => d.slice(5).replace('-', '.');
-const plots = series.map(s => {
+// One graph per model, choice and cost basis; ViewToggle shows the same one the table shows.
+const variants = (['base', 'second'] as const).flatMap(key => [false, true].map(net => ({ rank: key === 'base' ? '1' : '2', cost: net ? 'net' : 'gross', series: performanceSeries(days, performance, key, net).series })));
+const plots = variants.flatMap(({ rank, cost, series }) => series.map(s => {
   const points = dates.map(date => s.points.find(p => p.date === date));
   const values = points.flatMap(p => p ? [p.cum] : []);
   const lo = values.length ? Math.floor(Math.min(...values)) : 0;
@@ -13,18 +15,20 @@ const plots = series.map(s => {
   const y = (v: number) => 12 + (hi - v) / (hi - lo) * 95;
   const xy = points.map((p, i) => p ? { x: dates.length < 2 ? 142 : 5 + i / (dates.length - 1) * 275, y: y(p.cum) } : null);
   const path = xy.map((p, i) => p ? `${i && xy[i - 1] ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}` : '').join(' ');
-  return { model: s.model, name: s.name, points, xy, path, y, ticks: [hi, (hi + lo) / 2, lo], latest: s.points.at(-1) };
-});
+  return { model: s.model, name: s.name, rank, cost, points, xy, path, y, ticks: [hi, (hi + lo) / 2, lo], latest: s.points.at(-1) };
+}));
+const models = plots.filter(p => p.rank === '1' && p.cost === 'gross');
 ---
 <section class="pc" aria-labelledby="chart-title" data-home-chart>
   <h2 id="chart-title">누적 성과 추이</h2>
   {dates.length && plots.length ? <>
-    <label>모델 선택 <select data-chart-model>{plots.map(p => <option value={p.model}>{p.name}</option>)}</select></label>
-    {plots.map((plot, i) => (
-      <div data-chart-panel={plot.model} hidden={i !== 0}>
+    <ViewToggle />
+    <label>모델 선택 <select data-chart-model>{models.map(p => <option value={p.model}>{p.name}</option>)}</select></label>
+    {plots.map(plot => (
+      <div data-chart-panel={plot.model} data-rank-view={plot.rank} data-cost-view={plot.cost} hidden={plot.model !== models[0]?.model}>
         <p class="value"><strong class:list={{ up: (plot.latest?.cum ?? 0) > 0, down: (plot.latest?.cum ?? 0) < 0 }}>{plot.latest ? formatPct(plot.latest.cum) : '집계 전'}</strong>
           {plot.latest && <small>{md(plot.latest.date)} 기준{plot.latest.provisional && ' · 잠정 포함'}{plot.latest.unverified && ' · 미대조 포함'}</small>}</p>
-        <svg viewBox="0 0 338 137" role="img" aria-label={plot.name + ' 최근 거래일 누적 모의 수익률'}>
+        <svg viewBox="0 0 338 137" role="img" aria-label={`${plot.name} ${plot.rank}순위 최근 거래일 누적 모의 수익률, ${plot.cost === 'net' ? '비용 후 추정' : '비용 전'}`}>
           {plot.ticks.map(t => <g><line x1="5" x2="283" y1={plot.y(t)} y2={plot.y(t)} /><text x="336" y={plot.y(t) + 4} text-anchor="end">{t}%</text></g>)}
           <path d={plot.path} />
           {plot.xy.map((p, j) => p && <circle cx={p.x} cy={p.y} r="3.5"><title>{dates[j]} · {formatPct(plot.points[j]!.cum)}</title></circle>)}
@@ -35,7 +39,7 @@ const plots = series.map(s => {
         </details>
       </div>
     ))}
-    <p class="note">최근 {dates.length}거래일 · 비용 차감 전 누적 모의 수익률</p>
+    <p class="note">최근 {dates.length}거래일 · <span data-rank-view="1">1순위</span><span data-rank-view="2">2순위</span> 누적 모의 수익률 · <span data-cost-view="gross">비용 차감 전</span><span data-cost-view="net">비용 후 추정</span></p>
   </> : <p class="note">집계된 모의 성과가 없습니다.</p>}
 </section>
 <script>
@@ -51,7 +55,7 @@ const plots = series.map(s => {
 <style>
   .pc { padding-top: .8rem; border-top: 2px solid var(--text); }
   h2 { margin: 0 0 .6rem; font: 750 1.35rem var(--display); }
-  label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--muted); }
+  label { margin-top: .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--muted); }
   select { min-height: 2.75rem; max-width: 75%; color: var(--text); background: #191b1f; border: 1px solid var(--line-strong); border-radius: .4rem; padding: .3rem .55rem; font: inherit; }
   .value { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin: 1rem 0 .75rem; }
   strong { font: 750 2rem/1.1 var(--display); }

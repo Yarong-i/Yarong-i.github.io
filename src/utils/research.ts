@@ -35,7 +35,7 @@ export const POSTMARKET_LABEL: Record<ModelRun['postmarket']['status'], string> 
 
 /** The mock-strategy buy threshold. It decides only whether the filter strategy buys; it never hides a pick. */
 export const FILTER_SCORE = 10;
-export const STRATEGY_LABEL = { base: '기본 전략', filter10: `${FILTER_SCORE}점 필터 전략` } as const;
+export const STRATEGY_LABEL = { base: '기본 전략', second: '2순위 연구', filter10: `${FILTER_SCORE}점 필터 전략` } as const;
 
 /** Public research days, newest trading day first. */
 export async function getResearchDays(): Promise<ResearchDay[]> {
@@ -90,7 +90,12 @@ export function openToClose(result?: PriceResult): number | undefined {
 }
 
 export function resultFor(run: ModelRun, ticker: string): PriceResult | undefined {
-  return run.postmarket.results.find((r) => r.ticker === ticker);
+  const result = run.postmarket.results.find((r) => r.ticker === ticker);
+  // The second choice's own record holds the prices its return is made of (comparison models have no other for it).
+  const s = run.strategy?.second;
+  if (s?.ticker !== ticker || s.open === undefined || s.close === undefined) return result;
+  return { ...result, ticker, name: s.name ?? ticker, status: s.final ? 'confirmed' : 'provisional', open: s.open, close: s.close,
+    basis: s.priceBasis, closeStatus: s.closeStatus };
 }
 
 /** What to show in the 시가→종가 cell. Never a 0 for a missing value. */
@@ -103,11 +108,12 @@ export function returnCell(run: ModelRun, pick: Pick): { text: string; value?: n
 }
 
 /**
- * The first choice the source declares: the final rank after its checks when present (finalRank 1), otherwise a
- * declared rank 1. Undefined when the source declared no rank - list position is never used.
+ * The n-th choice the source declares: the final rank after its checks when present, otherwise a declared rank.
+ * Undefined when the source declared no rank - list position is never used.
  */
-export const firstRanked = (run: ModelRun) =>
-  run.premarket.picks.find((p) => p.finalRank === 1) ?? (run.premarket.picks.some((p) => p.finalRank !== undefined) ? undefined : run.premarket.picks.find((p) => p.rank === 1));
+export const ranked = (run: ModelRun, n: number) =>
+  run.premarket.picks.find((p) => p.finalRank === n) ?? (run.premarket.picks.some((p) => p.finalRank !== undefined) ? undefined : run.premarket.picks.find((p) => p.rank === n));
+export const firstRanked = (run: ModelRun) => ranked(run, 1);
 export const hasRanks = (run: ModelRun) => run.premarket.picks.some((p) => p.rank !== undefined || p.finalRank !== undefined);
 export const displayName = (run: { model: string; label?: string; short?: string }, short = false) => (short ? run.short : run.label) ?? run.label ?? run.model;
 
@@ -118,35 +124,41 @@ export function homePicks(run: ModelRun): Pick[] {
   return first ? [first] : run.premarket.picks;
 }
 
+/** What the second-choice view says for a model without one. The first choice is never put in its place. */
+export function noSecondState(run: ModelRun): { label: string; note?: string } {
+  if (run.premarket.status !== 'published') return premarketState(run);
+  if (!hasRanks(run)) return { label: '순위 기록 없음' };
+  const n = run.premarket.excluded.length;
+  return { label: '2순위 추천 없음', note: n > 0 ? `제안 ${run.premarket.picks.length + n}종목 중 ${n}종목 점검 제외` : undefined };
+}
+
 export interface StrategyDecision { buys: boolean | undefined; text: string; }
 /**
  * Whether each mock strategy's BUY CONDITION is met on this day, from the rules as defined: base = a first-ranked
  * pick exists; filter10 = that pick's score is FILTER_SCORE or more. This is the rule check only. Whether the
  * research system actually recorded a mock buy is `executedText`, and returns come only from its ledger.
  */
-export function strategyDecisions(run: ModelRun): { base: StrategyDecision; filter10: StrategyDecision } {
+export function strategyDecisions(run: ModelRun): Record<StrategyKey, StrategyDecision> {
   const status = run.premarket.status;
-  if (status === 'pending') return { base: { buys: undefined, text: '발표 대기' }, filter10: { buys: undefined, text: '발표 대기' } };
-  if (status !== 'published') {
-    const text = `매수 없음 (${premarketState(run).label})`;
-    return { base: { buys: false, text }, filter10: { buys: false, text } };
-  }
+  const all = (d: StrategyDecision) => ({ base: d, second: d, filter10: d });
+  if (status === 'pending') return all({ buys: undefined, text: '발표 대기' });
+  if (status !== 'published') return all({ buys: false, text: `매수 없음 (${premarketState(run).label})` });
   const first = firstRanked(run);
-  if (!first) {
-    const text = '1순위 미지정 · 판단 보류';
-    return { base: { buys: undefined, text }, filter10: { buys: undefined, text } };
-  }
+  if (!first) return all({ buys: undefined, text: '1순위 미지정 · 판단 보류' });
   const base = { buys: true, text: `조건 충족 · ${first.name}` };
-  if (first.score === undefined) return { base, filter10: { buys: undefined, text: '점수 없음 · 판단 보류' } };
+  const pick = ranked(run, 2);
+  const second = pick ? { buys: true, text: `조건 충족 · ${pick.name}` } : { buys: false, text: '매수 없음 (2순위 추천 없음)' };
+  if (first.score === undefined) return { base, second, filter10: { buys: undefined, text: '점수 없음 · 판단 보류' } };
   return {
     base,
+    second,
     filter10: first.score >= FILTER_SCORE
       ? { buys: true, text: `조건 충족 · ${first.name} ${first.score}점` }
       : { buys: false, text: `조건 미충족 · ${first.score}점 < ${FILTER_SCORE}점` },
   };
 }
 
-type StrategyKey = 'base' | 'filter10';
+export type StrategyKey = 'base' | 'second' | 'filter10';
 /** The research system's own record of whether the mock buy happened. Absent → 미연동. */
 export function executedText(run: ModelRun, key: StrategyKey): string {
   const s = run.strategy?.[key];
@@ -177,9 +189,11 @@ const tone = (v: number): PerfCell['tone'] => (v > 0 ? 'up' : v < 0 ? 'down' : '
  * cumulative with its real as-of date; 집계 전 when the model has no strategy figures yet (e.g. a model added later).
  * Flags come only from this model's own figures for the same as-of date: a later or earlier snapshot's flags and
  * another model's flags are never borrowed.
+ * key: which choice (`latest` must be of the same one). net: the source's figures after estimated costs.
  */
-export function strategyCells(run: ModelRun, latest?: Performance): { day: PerfCell; cum: PerfCell; basis: PerfBasis } {
-  const s = run.strategy?.base;
+export function strategyCells(run: ModelRun, latest?: Performance, key: StrategyKey = 'base', net = false): { day: PerfCell; cum: PerfCell; basis: PerfBasis } {
+  const s = run.strategy?.[key];
+  const dayPct = net ? s?.net?.dayPct : s?.dayPct, cumPct = net ? s?.net?.cumPct : s?.cumPct;
   const matchingLedger = latest && (!s || s.asOf === isoDay(latest.data.asOf)) ? latest.data : undefined;
   const provisional = [...new Set([...(matchingLedger?.includesProvisional ?? []), ...(s && s.final === false ? [s.asOf] : [])])].sort();
   const unverified = [...(matchingLedger?.unverifiedCorrections ?? [])].sort();
@@ -187,16 +201,16 @@ export function strategyCells(run: ModelRun, latest?: Performance): { day: PerfC
   if (s) {
     // The period is the model's own: a model added later starts later, so its cumulative names its start.
     const period = `${s.startDate ? `${shortDay(s.startDate)}~` : ''}${shortDay(s.asOf)}`;
-    const day: PerfCell = isPct(s.dayPct)
-      ? { text: formatPct(s.dayPct), tone: tone(s.dayPct), note: !s.executed ? '현금' : s.final ? undefined : '잠정' }
+    const day: PerfCell = isPct(dayPct)
+      ? { text: formatPct(dayPct), tone: tone(dayPct), note: !s.executed ? '현금' : s.final ? undefined : '잠정' }
       : s.dayPending ? { text: '미완료', tone: 'none', note: '가격 확정 대기' } : { text: '미확인', tone: 'none' };
-    const cum: PerfCell = isPct(s.cumPct)
-      ? { text: formatPct(s.cumPct), tone: tone(s.cumPct), period, flags }
+    const cum: PerfCell = isPct(cumPct)
+      ? { text: formatPct(cumPct), tone: tone(cumPct), period, flags }
       : s.cumPending ? { text: '미완료', tone: 'none', period, note: '가격 확정 대기' } : { text: '미확인', tone: 'none', period };
     return { day, cum, basis: { period, provisional, unverified } };
   }
   if (latest) {
-    const v = latest.data.cumulativePct;
+    const v = net ? latest.data.net?.cumPct : latest.data.cumulativePct;
     const period = `${latest.data.startDate ? `${monthDay(latest.data.startDate)}~` : ''}${shortDay(isoDay(latest.data.asOf))}`;
     return { day: { text: '장후 대기', tone: 'none' },
       cum: isPct(v) ? { text: formatPct(v), tone: tone(v), period, flags } : { text: '미완료', tone: 'none', period, note: '가격 확정 대기' },
@@ -284,8 +298,9 @@ export interface ChartSeries {
  * - 잠정: a day up to this point has final=false, or the latest performance file lists it as provisional.
  *   미대조: the latest performance file lists a KRX-unverified corrected close on or before this day.
  *   (The same sources the table uses, so the latest point and the table agree.)
+ * key / net: the same graph for the second choice, and after the source's estimated costs.
  */
-export function performanceSeries(days: ResearchDay[], performance: Performance[]): { dates: string[]; series: ChartSeries[] } {
+export function performanceSeries(days: ResearchDay[], performance: Performance[], key: StrategyKey = 'base', net = false): { dates: string[]; series: ChartSeries[] } {
   const asc = [...days].sort((a, b) => a.data.date.getTime() - b.data.date.getTime());
   const trading = asc.filter((d) => d.data.market !== 'closed').map((d) => isoDay(d.data.date));
   const latest = days[0];
@@ -296,10 +311,11 @@ export function performanceSeries(days: ResearchDay[], performance: Performance[
     const date = isoDay(d.data.date);
     for (const m of d.data.models) {
       if (m.model === UNKNOWN_MODEL) continue;
-      const b = m.strategy?.base;
-      if (!b || b.asOf !== date || !isPct(b.cumPct)) continue;
+      const b = m.strategy?.[key];
+      const cum = net ? b?.net?.cumPct : b?.cumPct;
+      if (!b || b.asOf !== date || !isPct(cum)) continue;
       const list = raw.get(m.model) ?? [];
-      if (!list.some((x) => x.date === date)) list.push({ date, cum: b.cumPct, final: b.final });
+      if (!list.some((x) => x.date === date)) list.push({ date, cum, final: b.final });
       raw.set(m.model, list);
     }
   }
@@ -313,7 +329,7 @@ export function performanceSeries(days: ResearchDay[], performance: Performance[
   const dateSet = new Set<string>();
   const looks = modelLooks(order);
   const series = order.map((model) => {
-    const perf = latestPerformance(performance, model);
+    const perf = latestPerformance(performance, model, key);
     const provList = perf?.data.includesProvisional ?? [];
     const unvList = perf?.data.unverifiedCorrections ?? [];
     const list = raw.get(model) ?? [];

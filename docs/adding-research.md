@@ -38,8 +38,17 @@ Importer rules:
 - Strategy buy decisions follow the stated rules (base: buy the first-ranked pick; filter10: the same pick only at
   10 points or more). Without a declared rank the decision is shown as 판단 보류.
 - Strategy returns are never computed on the site. Per-day returns come from `models[].strategy`, cumulative
-  results from `src/content/performance/*.json` (`model`, `strategy: base|filter10`, `asOf`, `cumulativePct`,
+  results from `src/content/performance/*.json` (`model`, `strategy: base|second|filter10`, `asOf`, `cumulativePct`,
   `trades?`, `days?`, `basis`, `source`). Without them the site shows 미연동.
+- 1순위 / 2순위 (2026-12-23): `strategy.second` is the research system's own record of each model's final second choice
+  (as that morning's checks left it; earlier days were filled back to each model's ledger start). It never replaces or
+  changes `strategy.base`. A day without one is cash with its state in `category` (NO_SECOND, EXCLUDED, RUN_FAILED); a
+  missing record or price (RECORD_MISSING, PRICE_PENDING) is null, never 0.
+- 비용 전 / 비용 후 추정: `net` next to `dayPct` / `cumPct`, also computed by the research system:
+  net day = (close x (1 - fee - tax) - open x (1 + fee)) / open, fee 0.0136 % per side (measured on the owner's live
+  ledger, 2026-11-30 - 12-23), sell tax 0.20 % (2026). No slippage or market impact: an estimate, not live results.
+- `ViewToggle` switches rank and cost basis for the table and the graph together. `stats` in the performance files
+  feeds the 통계 disclosure on /research; fewer than 30 pick days is 표본 부족.
 - Home's 누적 모의 성과 graph (`performanceSeries` in src/utils/research.ts) draws, per model id, each day's own
   `strategy.base.cumPct` whose `asOf` is that trading day - nothing is computed or carried forward. A trading day
   without a figure breaks the line (기록 없음); a model with no figure yet reads 집계 전; one figure is one point.
