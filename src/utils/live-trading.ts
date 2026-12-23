@@ -68,7 +68,13 @@ export const capitalSchema = z.object({
   method: z.string(), since: z.iso.date(), through: z.iso.date(), days: number.int(),
   pct: z.number(), mddPct: z.number(), net: z.number(), soldCost: number, costPct: z.number().nullable(),
   pendingFrom: z.iso.date().nullable(), why: z.string().nullable(),
+  // With carried shares: realized net (net), unrealized at the close, their total, shares carried, valuation state.
+  unrealized: z.number().optional(), total: z.number().optional(), carriedQty: number.int().optional(),
+  valuation: z.enum(['none', 'confirmed', 'provisional', 'stale']).optional(), priceDate: z.iso.date().nullable().optional(),
 });
+/** Carried shares in the figures: the totals include unrealized P&L at the close. */
+export const capitalCarries = (c: Capital | null | undefined) => Boolean(c && ((c.carriedQty ?? 0) > 0 || (c.unrealized ?? 0) !== 0));
+export const VALUATION_LABEL = { none: '', confirmed: '평가 확정', provisional: '잠정 종가 · 다음 거래일 확정', stale: '직전 가격 사용' } as const;
 export type Capital = z.infer<typeof capitalSchema>;
 /** live/index.json: the public list of operating days (the bucket cannot be listed). */
 export const indexSchema = z.object({

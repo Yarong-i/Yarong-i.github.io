@@ -3,7 +3,7 @@
 // Every value is escaped. A confirmed 0 is a number; something with no record is '—' (never a made-up 0원 or "거래 없음").
 // Gains are red and losses blue, as in the picks table; 0 and unknown stay neutral.
 import { modelArchive, modelWaiting, positions, type LiveModel } from './live-models';
-import { labels, formatTime, dayResults } from './live-trading';
+import { capitalCarries, labels, formatTime, dayResults } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { z } from 'astro/zod';
 type Snapshot = z.infer<typeof snapshotSchema>;
@@ -39,6 +39,13 @@ export const pctHtml = (v: number | null | undefined) => (v === null || v === un
 // The rate is the server's return on the operating base, shown only for the same closing date as the net P&L.
 export function performancePair(c: import('./live-cumulative').Cum | null, capital: import('./live-trading').Capital | null = null) {
   const confirmed = c?.state === 'confirmed' ? c : null;
+  if (capital && capitalCarries(capital)) {      // carried shares: the server's totals, labelled as including unrealized P&L
+    const note = `${capital.since.replaceAll('-', '.')} – ${capital.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후 · 평가손익 포함`
+      + (capital.pendingFrom ? ` · ${capital.why ?? '확인 중'}` : '');
+    return `<dl class="lt-pair"><div><dt>누적 종합손익</dt><dd>${pnlHtml(capital.total)}</dd></div>
+    <div><dt>누적 실전 수익률</dt><dd>${pctHtml(capital.pct)}</dd></div></dl>
+    <small class="lt-period">${esc(note)}</small>`;
+  }
   const rate = confirmed && capital?.through === confirmed.through ? capital.pct : null;
   const period = confirmed ? `${confirmed.since.replaceAll('-', '.')} – ${confirmed.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후`
     + (confirmed.pendingFrom ? ` · ${confirmed.why}` : '') : c?.why ?? '공개 마감 기록 확인 중';

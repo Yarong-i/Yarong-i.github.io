@@ -3,7 +3,7 @@
 // that date's operating model (embedded at build); the trading part from the live archive. They are linked only by
 // date + operating model + ticker; without that evidence the page says 미연동. Live P&L is never the mock P&L.
 import type { z } from 'astro/zod';
-import { formatTime, labels } from './live-trading';
+import { formatTime, labels, capitalCarries, VALUATION_LABEL } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { LiveResearchDay } from './live-research';
 import {
@@ -102,10 +102,14 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
   const cap = ix.capitalReturn;
   const account = cap ? `<section class="lp-account" aria-label="계좌 합계 실전 성과">
       <dl>
-        <div><dt>누적 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>
-        <div><dt>누적 실전 수익률 <small>운용 기준금액 대비</small></dt><dd>${pctHtml(cap.pct)}</dd></div>
+        ${capitalCarries(cap) ? `<div><dt>누적 실현 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>
+        <div><dt>미실현 평가손익 <small>마감 기준</small></dt><dd>${pnlHtml(cap.unrealized)}</dd></div>
+        <div><dt>누적 종합손익</dt><dd>${pnlHtml(cap.total)}</dd></div>` : `<div><dt>누적 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>`}
+        <div><dt>누적 실전 수익률 <small>운용 기준금액 대비${capitalCarries(cap) ? ' · 평가손익 포함' : ''}</small></dt><dd>${pctHtml(cap.pct)}</dd></div>
         <div><dt>매도분 매입원가 대비 순이익률</dt><dd>${pctHtml(cap.costPct)}</dd></div>
         <div><dt>최대낙폭 <small>마감 기준</small></dt><dd>${pctHtml(cap.mddPct)}</dd></div>
+        ${capitalCarries(cap) ? `<div><dt>이월 보유수량</dt><dd>${esc(shares(cap.carriedQty))}</dd></div>
+        <div><dt>평가가격 기준일 <small>${esc(VALUATION_LABEL[cap.valuation ?? 'none'])}</small></dt><dd>${cap.priceDate ? esc(dot(cap.priceDate)) : DASH}</dd></div>` : ''}
       </dl>
       <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
     </section>` : '';
@@ -121,6 +125,7 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
       <p><strong>누적 실전 수익률(운용 기준금액 대비)</strong> 거래일마다 비용 차감 후 순손익을 그날 첫 주문 전에 조회한 운용 기준금액(증권사 미수없는매수금액, 쓰지 않은 현금 포함)으로 나누고, 날짜별로 곱해 이은 값입니다. 매수하지 않은 날은 0%입니다. 날마다 그날의 기준금액을 쓰므로 거래일 사이에 계좌의 다른 자금이 움직여도 손익으로 세지 않습니다. 계좌 전체 수익률이나 시간가중수익률(TWR)이 아니며, 기준금액 자체는 공개하지 않습니다.</p>
       <p><strong>매도분 매입원가 대비 순이익률</strong> 비용 차감 후 누적 순손익 ÷ 매도된 수량의 매입원가 합. 같은 돈을 여러 번 쓰면 원가가 계속 쌓이므로 자금 성장률을 직접 나타내지는 않습니다.</p>
       <p><strong>최대낙폭</strong> 위 누적 지수가 마감 기준 최고점에서 가장 크게 내려간 폭입니다.</p>
+      <p><strong>이월 보유가 있을 때</strong> 그날 성과 = 비용 차감 후 실현손익 + 마감 평가손익 − 전일 마감 평가손익이고, 분모는 그날 기준금액에 전일 이월분의 전일 마감 평가액을 더합니다. 평가가격은 장 마감 후 증권사 시세(잠정)이며 다음 거래일 정규장 확정 종가로 확인하고, 다르면 고쳐 다시 계산합니다. 거래정지는 날짜를 밝힌 직전 가격을 쓰고, 기업행사 등으로 가격이 이어지지 않으면 평가를 보류합니다. 아직 내지 않은 매도 수수료와 세금은 넣지 않습니다.</p>
       <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 당일 청산 수익률은 비용 전이며, 누적 수익률의 비용 기준은 모델별 집계에 표시합니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
     </div></details>
     <p class="links">${date ? `<a class="go" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a>` : ''}<a class="go quiet" href="#records">날짜별 기록 <span aria-hidden="true">→</span></a></p>
