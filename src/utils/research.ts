@@ -247,9 +247,11 @@ const MODEL_LOOK: Record<string, { color: string; marker: Marker }> = {
   'gpt-6.2-astra': { color: '#4FD39A', marker: 'cross' },
   // Took GPT-6 Astra's place on 2026-12-24 as a model of its own; the two can be on one graph, so it has its own look.
   'gpt-6.3-astra': { color: '#F08A8A', marker: 'triangle' },
+  // The sixth model, next to Sonnet 5 (never in its place) from 2026-12-24.
+  'claude-sonnet-5-6': { color: '#B8C45A', marker: 'square' },
 };
 export type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
-const SPARE = ['#B8C45A', '#7FA0FF', '#D6B37A', '#9EE6E0', '#F2C6E8', '#C7C7CC'];
+const SPARE = ['#7FA0FF', '#D6B37A', '#9EE6E0', '#F2C6E8', '#C7C7CC'];
 const MARKERS: Marker[] = ['circle', 'square', 'triangle', 'diamond', 'cross'];
 /** Looks for the models on one graph: listed ids keep theirs, the others take unused ones in order. */
 export function modelLooks(models: string[]): Map<string, { color: string; marker: Marker }> {
