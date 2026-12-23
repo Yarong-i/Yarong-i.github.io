@@ -37,7 +37,7 @@ function positionsAt(replay: Replay, step: number) {
     <div><dt>보유 수량</dt><dd>${shares(p.held)}</dd></div></dl>`).join('');
 }
 
-export function connectReplay(root: HTMLElement, replay: Replay | null) {
+export function connectReplay(root: HTMLElement, replay: Replay | null, capital: import('./live-trading').Capital | null = null) {
   if (!replay || !replay.events.length) return;
   const modes = root.querySelector<HTMLElement>('[data-replay-modes]')!;
   const buttons = [...modes.querySelectorAll<HTMLButtonElement>('button')];
@@ -58,7 +58,7 @@ export function connectReplay(root: HTMLElement, replay: Replay | null) {
     back.disabled = step === 0; next.disabled = step === replay!.events.length - 1;
     const visible = replay!.events.slice(0, step + 1);
     const reported = Date.parse(visible.at(-1)!.at) >= Date.parse(replay!.reportAt);
-    pair.innerHTML = performancePair(reported ? replay!.after : replay!.before);
+    pair.innerHTML = performancePair(reported ? replay!.after : replay!.before, capital);
     panel.innerHTML = `<p class="lt-dateline">과거 기록 재생 · ${esc(replay!.date)} ${kstClock(visible.at(-1)!.at)} KST</p>
       ${positionsAt(replay!, step)}<h3>최근 이벤트</h3>${timelineHtml(visible.slice(-3).reverse())}
       <a class="lt-day-link" href="/live/?date=${esc(replay!.date)}">이날 실전 상세 →</a>`;

@@ -63,7 +63,7 @@ const headline = marketDate ? marketDate.toLocaleDateString('ko-KR', { timeZone:
     </div>
     <a class="d-glance" href="#live-trading">
       <div><strong>실전 운용</strong><span data-glance-status>{glanceStatus(live.snapshot, status)}</span></div>
-      <div data-live-pair set:html={performancePair(history.total)} />
+      <div data-live-pair set:html={performancePair(history.total, history.capital)} />
     </a>
     <div class="d-board">
       <div class="d-table"><h2>모델별 추천 종목</h2>

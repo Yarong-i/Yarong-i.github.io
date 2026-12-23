@@ -99,7 +99,18 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
       <td class="num perf" data-label="당일 청산 수익률"><span class="v">${sold && row ? pctHtml(dayPct(row.realizedPnl, row.sellAmount!)) : DASH}</span>${sold && row ? `<small class="note">${pnlHtml(row.realizedPnl)}</small>` : ''}</td>
       <td class="num perf" data-label="누적 매도분 원가 대비 수익률"><span class="v">${pctHtml(op?.returnPct)}</span>${op ? `<small class="note">${pnlHtml(op.realizedPnl)} · ${op.costBasis === 'gross' ? '비용 전' : op.costBasis === 'net' ? '비용 후' : '비용 기준 미확인'}</small><small class="period">${esc(dot(op.since))}~${esc(dot(op.through))}</small>` : ''}</td></tr>`;
   }).join('');
+  const cap = ix.capitalReturn;
+  const account = cap ? `<section class="lp-account" aria-label="계좌 합계 실전 성과">
+      <dl>
+        <div><dt>누적 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>
+        <div><dt>누적 실전 수익률 <small>운용 기준금액 대비</small></dt><dd>${pctHtml(cap.pct)}</dd></div>
+        <div><dt>매도분 매입원가 대비 순이익률</dt><dd>${pctHtml(cap.costPct)}</dd></div>
+        <div><dt>최대낙폭 <small>마감 기준</small></dt><dd>${pctHtml(cap.mddPct)}</dd></div>
+      </dl>
+      <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
+    </section>` : '';
   return `<div class="lp-today">
+    ${account}
     <div class="head"><p class="label">최근 실전 운용</p>${date ? `<p class="date"><time datetime="${esc(date)}"><span class="md">${esc(dot(date))}</span><span class="dow">${esc(dow(date))}</span></time><span class="yr">${esc(date.slice(0, 4))}</span></p>` : ''}</div>
     <p class="perf-label"><strong>실전 성과 · 매도 체결분 기준</strong></p>
     <table class="lp-table"><caption class="sr-only">모델별 실전 운용과 보유 평단가</caption>
@@ -107,6 +118,9 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
     <details class="basis"><summary>성과 기준 보기</summary><div class="basis-body">
       <p><strong>당일 청산 수익률</strong> 그날 매도 체결된 수량의 실현손익 ÷ 그 수량의 매입원가(평균단가 기준). 이월분을 판 날은 그 매도도 포함합니다. 그날 매도가 없으면 ‘—’입니다.</p>
       <p><strong>누적 매도분 원가 대비 수익률</strong> 실전 시작일부터의 실현손익 합 ÷ 지금까지 매도된 수량의 매입원가 합. 날짜별 수익률을 곱해 잇지 않습니다.</p>
+      <p><strong>누적 실전 수익률(운용 기준금액 대비)</strong> 거래일마다 비용 차감 후 순손익을 그날 첫 주문 전에 조회한 운용 기준금액(증권사 미수없는매수금액, 쓰지 않은 현금 포함)으로 나누고, 날짜별로 곱해 이은 값입니다. 매수하지 않은 날은 0%입니다. 날마다 그날의 기준금액을 쓰므로 거래일 사이에 계좌의 다른 자금이 움직여도 손익으로 세지 않습니다. 계좌 전체 수익률이나 시간가중수익률(TWR)이 아니며, 기준금액 자체는 공개하지 않습니다.</p>
+      <p><strong>매도분 매입원가 대비 순이익률</strong> 비용 차감 후 누적 순손익 ÷ 매도된 수량의 매입원가 합. 같은 돈을 여러 번 쓰면 원가가 계속 쌓이므로 자금 성장률을 직접 나타내지는 않습니다.</p>
+      <p><strong>최대낙폭</strong> 위 누적 지수가 마감 기준 최고점에서 가장 크게 내려간 폭입니다.</p>
       <p>매도된 수량만 대상입니다. 남은 수량의 평가손익과 계좌 전체 수익률은 포함하지 않습니다. 당일 청산 수익률은 비용 전이며, 누적 수익률의 비용 기준은 모델별 집계에 표시합니다. 주식 연구의 모의 성과와 섞지 않습니다.</p>
     </div></details>
     <p class="links">${date ? `<a class="go" href="${esc(dayLink(date))}">이날 실전 상세 <span aria-hidden="true">→</span></a>` : ''}<a class="go quiet" href="#records">날짜별 기록 <span aria-hidden="true">→</span></a></p>

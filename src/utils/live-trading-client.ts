@@ -30,11 +30,11 @@ export function connectLiveTrading() {
   } catch { current = null; }
   let failed = false;
   const history = JSON.parse(root.querySelector('[data-live-history]')!.textContent!) as HomeHistory;
-  connectReplay(root, history.replay);
+  connectReplay(root, history.replay, history.capital);
   const pairs = [...document.querySelectorAll<HTMLElement>('[data-live-pair]')];
   const glance = document.querySelector<HTMLElement>('[data-glance-status]');
   const dayCache = new Map<string, { signature: string; summary: Summary }>();
-  let lastTotal = history.total;
+  let lastTotal = history.total, lastCapital = history.capital;
   let indexAt = Date.parse(history.indexAt ?? '') || 0;
   let lastDates = history.dates;
   let cumAt = 0, loadingHistory = false;
@@ -72,11 +72,12 @@ export function connectLiveTrading() {
         if (row.result === 'in_progress' || ((row.buyAmount || row.sellAmount) && !day.costConfirmed)) break;
       }
       const result = cumulative(days);
+      const capital = ix.capitalReturn ?? null;
       if (lastTotal.state === 'confirmed' && (result.state !== 'confirmed' || result.through < lastTotal.through)) return;
-      if (JSON.stringify(lastTotal) !== JSON.stringify(result)) {
-        for (const pair of pairs) pair.innerHTML = performancePair(result);
+      if (JSON.stringify(lastTotal) !== JSON.stringify(result) || JSON.stringify(lastCapital) !== JSON.stringify(capital)) {
+        for (const pair of pairs) pair.innerHTML = performancePair(result, capital);
         root!.querySelector<HTMLElement>('[data-live-costs]')!.innerHTML = costBreakdown(result);
-        lastTotal = result;
+        lastTotal = result; lastCapital = capital;
       }
       indexAt = stamp; lastDates = [...dates];
     } catch { /* Keep dated, last confirmed amounts while a source is unavailable. */ }

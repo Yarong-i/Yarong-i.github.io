@@ -62,11 +62,20 @@ export const operatorSchema = z.object({
 });
 const indexDay = daySummary.pick({ date: true, result: true, reason: true, symbol: true, name: true, stocks: true, buyAmount: true, realizedPnl: true, heldAfter: true, costConfirmed: true })
     .extend({ model: z.string().optional(), sellAmount: number.optional() });
+/** Server-computed account return on each trading day's operating base (KIS 미수없는매수금액 before the first order),
+ *  chained over the days, with its max drawdown. Results only: the base amounts are never published. */
+export const capitalSchema = z.object({
+  method: z.string(), since: z.iso.date(), through: z.iso.date(), days: number.int(),
+  pct: z.number(), mddPct: z.number(), net: z.number(), soldCost: number, costPct: z.number().nullable(),
+  pendingFrom: z.iso.date().nullable(), why: z.string().nullable(),
+});
+export type Capital = z.infer<typeof capitalSchema>;
 /** live/index.json: the public list of operating days (the bucket cannot be listed). */
 export const indexSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), model: z.string(), startDate: z.iso.date().nullable(),
   operators: z.array(operatorSchema).optional(),
   days: z.array(indexDay.extend({ modelSummaries: z.array(indexDay.required({ model: true })).optional() })),
+  capitalReturn: capitalSchema.nullable().optional(),
 });
 export const snapshotSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), records: z.array(record),

@@ -40,6 +40,6 @@ export async function getHomeHistory() {
     }
     days.push(day);
   }
-  return { total: cumulative(days), replay, indexAt: index?.updatedAt, dates: days.map(d => d.date) };
+  return { total: cumulative(days), capital: index?.capitalReturn ?? null, replay, indexAt: index?.updatedAt, dates: days.map(d => d.date) };
 }
 export type HomeHistory = Awaited<ReturnType<typeof getHomeHistory>>;

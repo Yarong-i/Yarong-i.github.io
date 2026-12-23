@@ -36,12 +36,14 @@ export const pnlHtml = (v: number | null | undefined, known = true) => {
 };
 export const pctHtml = (v: number | null | undefined) => (v === null || v === undefined ? `<span class="lt-flat">${DASH}</span>`
   : `<span class="${v > 0 ? 'lt-up' : v < 0 ? 'lt-down' : 'lt-flat'}">${v > 0 ? '+' : ''}${esc(v.toFixed(2))}%</span>`);
-export function performancePair(c: import('./live-cumulative').Cum | null) {
+// The rate is the server's return on the operating base, shown only for the same closing date as the net P&L.
+export function performancePair(c: import('./live-cumulative').Cum | null, capital: import('./live-trading').Capital | null = null) {
   const confirmed = c?.state === 'confirmed' ? c : null;
+  const rate = confirmed && capital?.through === confirmed.through ? capital.pct : null;
   const period = confirmed ? `${confirmed.since.replaceAll('-', '.')} – ${confirmed.through.replaceAll('-', '.')} 마감 기준 · 비용 차감 후`
     + (confirmed.pendingFrom ? ` · ${confirmed.why}` : '') : c?.why ?? '공개 마감 기록 확인 중';
   return `<dl class="lt-pair"><div><dt>누적 순손익</dt><dd>${confirmed ? pnlHtml(confirmed.net) : '집계 대기'}</dd></div>
-    <div><dt>누적 실전 수익률</dt><dd>${confirmed ? pctHtml(confirmed.pct) : '—'}</dd></div></dl>
+    <div><dt>누적 실전 수익률</dt><dd>${rate !== null ? pctHtml(rate) : '—'}</dd></div></dl>
     <small class="lt-period">${esc(period)}</small>`;
 }
 
@@ -54,6 +56,7 @@ export function glanceStatus(s: Snapshot | null, status: string) {
 export function costBreakdown(c: import('./live-cumulative').Cum) {
   if (c.state !== 'confirmed') return empty(c.why);
   return `<dl class="lt-nums"><div><dt>누적 매도분 매입원가</dt><dd>${esc(won(c.basis))}</dd></div>
+    <div><dt>매도분 매입원가 대비 순이익률</dt><dd>${pctHtml(c.pct)}</dd></div>
     <div><dt>누적 수수료</dt><dd>${esc(won(c.fee))}</dd></div>
     <div><dt>누적 제세금</dt><dd>${esc(won(c.tax))}</dd></div></dl>`;
 }
