@@ -100,18 +100,19 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
       <td class="num perf" data-label="누적 매도분 원가 대비 수익률"><span class="v">${pctHtml(op?.returnPct)}</span>${op ? `<small class="note">${pnlHtml(op.realizedPnl)} · ${op.costBasis === 'gross' ? '비용 전' : op.costBasis === 'net' ? '비용 후' : '비용 기준 미확인'}</small><small class="period">${esc(dot(op.since))}~${esc(dot(op.through))}</small>` : ''}</td></tr>`;
   }).join('');
   const cap = ix.capitalReturn;
+  const ownFrom = cap?.dedicatedFrom?.replaceAll('-', '.');      // with the year: the record runs past New Year
   const account = cap ? `<section class="lp-account" aria-label="계좌 합계 실전 성과">
       <dl>
         ${capitalCarries(cap) ? `<div><dt>누적 실현 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>
         <div><dt>미실현 평가손익 <small>마감 기준</small></dt><dd>${pnlHtml(cap.unrealized)}</dd></div>
         <div><dt>누적 종합손익</dt><dd>${pnlHtml(cap.total)}</dd></div>` : `<div><dt>누적 순손익</dt><dd>${pnlHtml(cap.net)}</dd></div>`}
-        <div><dt>누적 실전 수익률 <small>운용 기준금액 대비${capitalCarries(cap) ? ' · 평가손익 포함' : ''}</small></dt><dd>${pctHtml(cap.pct)}</dd></div>
+        <div><dt>누적 실전 수익률 <small>${ownFrom ? '운용자금 대비' : '운용 기준금액 대비'}${capitalCarries(cap) ? ' · 평가손익 포함' : ''}</small></dt><dd>${pctHtml(cap.pct)}</dd></div>
         <div><dt>매도분 매입원가 대비 순이익률</dt><dd>${pctHtml(cap.costPct)}</dd></div>
         <div><dt>최대낙폭 <small>마감 기준</small></dt><dd>${pctHtml(cap.mddPct)}</dd></div>
         ${capitalCarries(cap) ? `<div><dt>이월 보유수량</dt><dd>${esc(shares(cap.carriedQty))}</dd></div>
         <div><dt>평가가격 기준일 <small>${esc(VALUATION_LABEL[cap.valuation ?? 'none'])}</small></dt><dd>${cap.priceDate ? esc(dot(cap.priceDate)) : DASH}</dd></div>` : ''}
       </dl>
-      <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
+      <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${ownFrom ? ` · ${ownFrom}부터 전용 운용자금 기준` : ''}${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
       ${monthsHtml(cap)}
     </section>` : '';
   return `<div class="lp-today">
@@ -123,7 +124,8 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
     <details class="basis"><summary>성과 기준 보기</summary><div class="basis-body">
       <p><strong>당일 청산 수익률</strong> 그날 매도 체결된 수량의 실현손익 ÷ 그 수량의 매입원가(평균단가 기준). 이월분을 판 날은 그 매도도 포함합니다. 그날 매도가 없으면 ‘—’입니다.</p>
       <p><strong>누적 매도분 원가 대비 수익률</strong> 실전 시작일부터의 실현손익 합 ÷ 지금까지 매도된 수량의 매입원가 합. 날짜별 수익률을 곱해 잇지 않습니다.</p>
-      <p><strong>누적 실전 수익률(운용 기준금액 대비)</strong> 거래일마다 비용 차감 후 순손익을 그날 첫 주문 전에 조회한 운용 기준금액(증권사 미수없는매수금액, 쓰지 않은 현금 포함)으로 나누고, 날짜별로 곱해 이은 값입니다. 매수하지 않은 날은 0%입니다. 날마다 그날의 기준금액을 쓰므로 거래일 사이에 계좌의 다른 자금이 움직여도 손익으로 세지 않습니다. 계좌 전체 수익률이나 시간가중수익률(TWR)이 아니며, 기준금액 자체는 공개하지 않습니다.</p>
+      <p><strong>누적 실전 수익률(${ownFrom ? '운용자금 대비' : '운용 기준금액 대비'})</strong> ${ownFrom ? `${ownFrom} 전까지는 ` : ''}거래일마다 비용 차감 후 순손익을 그날 첫 주문 전에 조회한 운용 기준금액(증권사 미수없는매수금액, 쓰지 않은 현금 포함)으로 나누고, 날짜별로 곱해 이은 값입니다. 매수하지 않은 날은 0%입니다. 날마다 그날의 기준금액을 쓰므로 거래일 사이에 계좌의 다른 자금이 움직여도 손익으로 세지 않습니다. 계좌 전체 수익률이나 시간가중수익률(TWR)이 아니며, 기준금액 자체는 공개하지 않습니다.</p>
+      ${ownFrom ? `<p><strong>전용 운용자금 기준(${ownFrom}부터)</strong> 분모를 그날 장 시작 시점의 봇 전용 순자산(쓰지 않은 전용 현금 + 전일 이월분의 전일 마감 평가액)으로 바꿨습니다. 전용 운용자금은 정해 둔 원금에 이후 비용 차감 후 실현손익을 더한 값이라, 계좌의 개인 자금은 들어가지 않고 운용자금을 더하거나 빼도 손익으로 세지 않습니다. 그 전 기록은 그대로 두고 날짜별로 이어서 곱하며, 금액은 공개하지 않습니다.</p>` : ''}
       <p><strong>매도분 매입원가 대비 순이익률</strong> 비용 차감 후 누적 순손익 ÷ 매도된 수량의 매입원가 합. 같은 돈을 여러 번 쓰면 원가가 계속 쌓이므로 자금 성장률을 직접 나타내지는 않습니다.</p>
       <p><strong>월간 수익률</strong> 그 달(한국 시간) 거래일의 (1 + 일별 수익률)을 곱하고 1을 뺀 값입니다. 일별 수익률은 위 누적 실전 수익률과 같은 값이라, 달마다 곱해 이으면 누적 수익률과 같습니다. 월간 순손익은 그 달 성과 손익의 합으로, 이월 평가손익은 값이 움직인 달에 한 번만 들어갑니다. 월간 최대낙폭은 전월 마감을 출발점으로 그 달 안에서만 잽니다. 이번 달은 진행 중이며, 목표 달성 여부는 그 달이 마감된 뒤에만 표시합니다. 한 달을 다 운용하지 않은 첫 달은 ‘평가 제외(부분 운용)’로 표시하고 목표 평가와 달성률 집계에서 뺍니다. 월 3%는 비교용 기준이며 매매나 주문 조건에 쓰지 않습니다.</p>
       <p><strong>최대낙폭</strong> 위 누적 지수가 마감 기준 최고점에서 가장 크게 내려간 폭입니다.</p>

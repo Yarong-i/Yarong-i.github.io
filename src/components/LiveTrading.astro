@@ -23,7 +23,7 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
     <label>기록 시점 <select data-replay-step></select></label>
     <button type="button" data-step-back>이전</button><button type="button" data-step-next>다음</button>
   </div>
-  <div class="lt-performance"><div><h3>누적 실전 성과</h3><small>운용 기준금액 대비</small></div>
+  <div class="lt-performance"><div><h3>누적 실전 성과</h3><small>운용자금 대비</small></div>
     <div data-live-pair set:html={performancePair(history.total, history.capital)} /><div data-replay-pair hidden></div>
   </div>
   <div data-latest-panel>

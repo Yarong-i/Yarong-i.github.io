@@ -68,6 +68,8 @@ export const capitalSchema = z.object({
   method: z.string(), since: z.iso.date(), through: z.iso.date(), days: number.int(),
   pct: z.number(), mddPct: z.number(), net: z.number(), soldCost: number, costPct: z.number().nullable(),
   pendingFrom: z.iso.date().nullable(), why: z.string().nullable(),
+  // First day whose denominator is the bot's own capital (date only; the amount is never published)
+  dedicatedFrom: z.iso.date().nullable().optional(),
   // With carried shares: realized net (net), unrealized at the close, their total, shares carried, valuation state.
   unrealized: z.number().optional(), total: z.number().optional(), carriedQty: number.int().optional(),
   valuation: z.enum(['none', 'confirmed', 'provisional', 'stale']).optional(), priceDate: z.iso.date().nullable().optional(),
