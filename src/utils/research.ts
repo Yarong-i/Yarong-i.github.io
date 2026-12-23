@@ -245,9 +245,11 @@ const MODEL_LOOK: Record<string, { color: string; marker: Marker }> = {
   'gpt-6-astra': { color: '#5BB8F0', marker: 'triangle' },
   'claude-fable-5-2': { color: '#C98BE8', marker: 'diamond' },
   'gpt-6.2-astra': { color: '#4FD39A', marker: 'cross' },
+  // Took GPT-6 Astra's place on 2026-12-24 as a model of its own; the two can be on one graph, so it has its own look.
+  'gpt-6.3-astra': { color: '#F08A8A', marker: 'triangle' },
 };
 export type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
-const SPARE = ['#F08A8A', '#B8C45A', '#7FA0FF', '#D6B37A', '#9EE6E0', '#F2C6E8', '#C7C7CC'];
+const SPARE = ['#B8C45A', '#7FA0FF', '#D6B37A', '#9EE6E0', '#F2C6E8', '#C7C7CC'];
 const MARKERS: Marker[] = ['circle', 'square', 'triangle', 'diamond', 'cross'];
 /** Looks for the models on one graph: listed ids keep theirs, the others take unused ones in order. */
 export function modelLooks(models: string[]): Map<string, { color: string; marker: Marker }> {
@@ -301,9 +303,11 @@ export function performanceSeries(days: ResearchDay[], performance: Performance[
   }
   for (const id of raw.keys()) if (!order.includes(id)) order.push(id);
   const names = tableNames(latest?.data.models ?? []);
+  // A model no longer in the latest record (replaced) shows its full label: "Astra" alone could be any version.
+  const past = (id: string) => asc.flatMap((d) => d.data.models).reverse().find((m) => m.model === id)
+    ?? performance.find((p) => p.data.model === id)?.data;
   const nameOf = (id: string) => names.get(id)
-    ?? (asc.flatMap((d) => d.data.models).reverse().find((m) => m.model === id)?.short)
-    ?? performance.find((p) => p.data.model === id)?.data.short ?? id;
+    ?? (past(id)?.label ?? past(id)?.short)?.replace(/\s*\([^)]*\)\s*$/, '') ?? id;
   const dateSet = new Set<string>();
   const looks = modelLooks(order);
   const series = order.map((model) => {
