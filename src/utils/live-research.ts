@@ -5,6 +5,7 @@ export type LiveResearchDay = {
   date: string;
   modelId: string;
   market: string;
+  version: string | null;  // strategy version of that morning's run
   models: number;  // runs of any model that day (0 = nothing published yet)
   run: null | {
     model: string; slug: string; name: string; publishedAt: string | null; published: boolean;
@@ -17,7 +18,7 @@ export type LiveResearchDay = {
 export async function liveResearchDays(): Promise<LiveResearchDay[]> {
   const days = await getResearchDays();
   return days.flatMap((d) => liveModels.map((model) => {
-    const info = { date: d.id, modelId: model.id, market: d.data.market, models: d.data.models.length };
+    const info = { date: d.id, modelId: model.id, market: d.data.market, version: d.data.strategyVersion ?? null, models: d.data.models.length };
     const run = d.data.models.find((m) => modelSlug(m.model) === model.id);
     if (!run) return { ...info, run: null };
     const st = premarketState(run);

@@ -4,6 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PerformanceChart from '../components/home/PerformanceChart.astro';
 import ResearchToday from '../components/ResearchToday.astro';
 import LiveTrading from '../components/LiveTrading.astro';
+import LiveVersions from '../components/LiveVersions.astro';
 import { getHomeHistory, getLiveTrading } from '../utils/live-trading-loader';
 import { glanceStatus, liveStatus, performancePair } from '../utils/live-trading-view';
 import { liveTradingConfig } from '../data/live-trading-config';
@@ -65,9 +66,10 @@ const headline = marketDate ? marketDate.toLocaleDateString('ko-KR', { timeZone:
       <div><strong>실전 운용</strong><span data-glance-status>{glanceStatus(live.snapshot, status)}</span></div>
       <div data-live-pair set:html={performancePair(history.total, history.capital)} />
     </a>
+    <LiveVersions versions={history.versions} />
     <div class="d-board">
       <div class="d-table"><h2>모델별 추천 종목</h2>
-        <ResearchToday day={latestDay} performance={performance} titled />
+        <ResearchToday day={latestDay} days={researchDays} performance={performance} titled />
       </div>
       <div class="d-chart"><PerformanceChart days={researchDays} performance={performance} /></div>
       <LiveTrading history={history} live={live} />

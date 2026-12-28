@@ -1,7 +1,7 @@
 // Home summary: polls the public bucket's latest.json every 10 s (no rebuild needed). A failed or older read keeps
 // the last good snapshot and its time; the state line ages honestly (장 마감 / 갱신 지연 · 마지막 확인 HH:MM).
 import { snapshotSchema, indexSchema } from './live-trading';
-import { homeModelPanel, liveStatus, performancePair, glanceStatus, costBreakdown } from './live-trading-view';
+import { homeModelPanel, liveStatus, performancePair, glanceStatus, costBreakdown, versionHtml } from './live-trading-view';
 import { liveTradingConfig as config, archiveUrls, indexUrls } from '../data/live-trading-config';
 import { cumulative, type CumDay } from './live-cumulative';
 import { historyDay, type Summary } from './live-home-history';
@@ -35,6 +35,16 @@ export function connectLiveTrading() {
   const glance = document.querySelector<HTMLElement>('[data-glance-status]');
   const dayCache = new Map<string, { signature: string; summary: Summary }>();
   let lastTotal = history.total, lastCapital = history.capital;
+  let versions = history.versions, chosen = 'all';
+  const versionBox = document.querySelector<HTMLElement>('[data-live-versions]');
+  const versionButtons = [...versionBox?.querySelectorAll<HTMLButtonElement>('[data-live-version]') ?? []];
+  const paintVersion = () => {
+    if (!versionBox || !versions) return;
+    versionBox.hidden = false;
+    versionBox.querySelector('[data-live-version-body]')!.innerHTML = versionHtml(versions, chosen);
+    for (const b of versionButtons) b.setAttribute('aria-pressed', String(b.dataset.liveVersion === chosen));
+  };
+  for (const b of versionButtons) b.addEventListener('click', () => { chosen = b.dataset.liveVersion!; paintVersion(); });
   let indexAt = Date.parse(history.indexAt ?? '') || 0;
   let lastDates = history.dates;
   let cumAt = 0, loadingHistory = false;
@@ -79,6 +89,8 @@ export function connectLiveTrading() {
         root!.querySelector<HTMLElement>('[data-live-costs]')!.innerHTML = costBreakdown(result);
         lastTotal = result; lastCapital = capital;
       }
+      // An index without versions (the server could not tell them) leaves the last ones on the page.
+      if (ix.strategyVersions && JSON.stringify(ix.strategyVersions) !== JSON.stringify(versions)) { versions = ix.strategyVersions; paintVersion(); }
       indexAt = stamp; lastDates = [...dates];
     } catch { /* Keep dated, last confirmed amounts while a source is unavailable. */ }
     finally { loadingHistory = false; }

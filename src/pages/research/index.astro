@@ -38,7 +38,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
     <h1 class="page-title">주식 연구</h1>
 
     <div class="top">
-      <section aria-label="가장 최근 거래일"><ResearchToday day={days[0]} performance={performance} /></section>
+      <section aria-label="가장 최근 거래일"><ResearchToday day={days[0]} days={days} performance={performance} /></section>
       <div class="howto">
         <h2>공개 기록과 모의 전략은 따로 봅니다</h2>
         <ol>
@@ -127,7 +127,7 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
         <ol class="days">
           {days.map((d) => (
             <li>
-              <a class="day-date" href={`/research/${d.id}/`}>{formatResearchDate(d.data.date)}</a>
+              <a class="day-date" href={`/research/${d.id}/`}>{formatResearchDate(d.data.date)}{d.data.strategyVersion && <small> · 전략 {d.data.strategyVersion}</small>}</a>
               {d.data.market === 'closed' ? <p class="closed">휴장</p> : (
                 <ul class="runs">
                   {d.data.models.map((run) => (

@@ -1,12 +1,18 @@
 ---
 // 1순위 / 2순위 and 비용 전 / 비용 후 추정. Every copy on the page switches the same view, so the table and the graph
 // always show the same rank on the same basis. Elements marked data-rank-view / data-cost-view hold each version;
-// without JavaScript the first choice before costs is shown.
+// without JavaScript the first choice before costs is shown. versions: adds 전략 버전 (전체 + each id) for elements
+// marked data-version-view; the three choices are independent.
+interface Props { versions?: string[] }
+const { versions = [] } = Astro.props;
 const groups = [
+  ...(versions.length ? [{ key: 'version', label: '전략 버전', options: [['all', '전체 기간'], ...versions.map((v) => [v, v])] }] : []),
   { key: 'rank', label: '추천 순위', options: [['1', '1순위'], ['2', '2순위']] },
   { key: 'cost', label: '비용 기준', options: [['gross', '비용 전'], ['net', '비용 후 추정']] },
 ];
+const versionCss = versions.map((v) => `html[data-view-version='${v}'] [data-version-view]:not([data-version-view='${v}'])`).join(',');
 ---
+{versions.length > 0 && <style is:inline set:html={`${versionCss}{display:none!important}`}></style>}
 <div class="view-toggle">
   {groups.map((g) => (
     <div role="group" aria-label={g.label}>
@@ -33,5 +39,6 @@ const groups = [
 </style>
 <style is:global>
   html:not([data-view-rank='2']) [data-rank-view='2'], html[data-view-rank='2'] [data-rank-view='1'],
+  html:not([data-view-version]) [data-version-view]:not([data-version-view='all']), html[data-view-version='all'] [data-version-view]:not([data-version-view='all']),
   html:not([data-view-cost='net']) [data-cost-view='net'], html[data-view-cost='net'] [data-cost-view='gross'] { display: none !important; }
 </style>

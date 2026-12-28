@@ -227,6 +227,8 @@ const modelRun = z.object({
     // an announcement time or an empty pick list). EVIDENCE_ALL_EXCLUDED: every proposal was dropped by the
     // evidence checks (see `excluded` for each reason) - shown as 추천 미발행, not 실행 실패 and not 추천 없음.
     reasonCode: z.enum(['EVIDENCE_ALL_EXCLUDED']).optional(),
+    // The recommender was stopped on purpose that day (set by the importer from the day's `suspended`): 의도적 운영 중단, not a failure.
+    suspended: z.boolean().optional(),
     picks: z.array(pick).default([]),
     // Proposals the research system's checks dropped, with its reason. Not recommendations.
     excluded: z.array(z.object({ ticker: z.string(), name: z.string().optional(), reason: z.string().optional(),
@@ -258,6 +260,8 @@ const research = defineCollection({
     date: z.coerce.date(),
     // closed = 휴장: no recommendation is expected on this day.
     market: z.enum(['open', 'closed']).default('open'),
+    // Strategy version of that morning's operating run, as the research system recorded it (absent = not recorded here yet).
+    strategyVersion: z.string().regex(/^V\d+$/).optional(),
     models: z.array(modelRun).default([]),
     // When the day was first added to the homepage, distinct from each model's announcement time.
     registeredAt: z.string(),

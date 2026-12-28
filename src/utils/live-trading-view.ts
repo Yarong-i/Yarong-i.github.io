@@ -2,6 +2,8 @@
 // Home = summary, /live/ = date list, /live/?date= = one day. Home, list and day all read the exporter's day summary.
 // Every value is escaped. A confirmed 0 is a number; something with no record is '—' (never a made-up 0원 or "거래 없음").
 // Gains are red and losses blue, as in the picks table; 0 and unknown stay neutral.
+import { versionName } from '../data/strategy-versions';
+import type { VersionFigures } from './live-trading';
 import { modelArchive, modelWaiting, positions, type LiveModel } from './live-models';
 import { capitalCarries, labels, formatTime, dayResults, monthNow } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
@@ -59,6 +61,28 @@ export function performancePair(c: import('./live-cumulative').Cum | null, capit
   return `<dl class="lt-pair"><div><dt>누적 순손익</dt><dd>${confirmed ? pnlHtml(confirmed.net) : '집계 대기'}</dd></div>
     <div><dt>누적 실전 수익률</dt><dd>${rate !== null ? pctHtml(rate) : '—'}</dd></div>${monthItem(capital, rate !== null)}</dl>
     <small class="lt-period">${esc(period)}</small>`;
+}
+
+/** 승률: days with a fill whose result after costs was a gain ÷ days with a fill, with both counts. */
+export const winText = (f: VersionFigures) => (f.tradedDays ? `${(f.winDays / f.tradedDays * 100).toFixed(0)}%` : DASH);
+/** A version's own days; `진행 중` while no later version has started. */
+export const periodText = (f: VersionFigures) => `${f.from.replaceAll('-', '.')} – ${f.through ? f.through.replaceAll('-', '.') : '집계 전'}`;
+/** Home's compact figures of the whole period or one strategy version (see /live/ for the comparison). */
+export function versionHtml(sv: import('./live-trading').Versions, id: string) {
+  const f = id === 'all' ? sv.all : sv.versions.find((v) => v.id === id);
+  const name = versionName(id);
+  const head = id === 'all' ? '' : `전략 ${id}${name ? ` · ${name}` : ''}`;
+  if (!f) return `<p class="lt-ver-state"><strong>운용 예정</strong> ${esc(head)} · 아직 실전 기록이 없습니다.</p>`;
+  if (f.pct === null) return `<p class="lt-ver-state"><strong>집계 전</strong> ${esc(head)} · ${esc(f.from.replaceAll('-', '.'))}부터 적용 · 첫 거래일 마감 후 집계합니다.</p>`;
+  const carried = f.unrealized !== 0;
+  const note = [head, f.suspendedDays ? `거래일에 의도적 운영 중단 ${f.suspendedDays}일 포함` : '', f.settledThrough ? `이월분은 ${f.settledThrough.replaceAll('-', '.')}까지 정리` : '', '비용 차감 후'].filter(Boolean).join(' · ');
+  return `<dl><div><dt>운용 기간</dt><dd class="period">${esc(periodText(f))}</dd></div>
+    <div><dt>${carried ? '종합손익' : '순손익'}</dt><dd>${pnlHtml(f.total)}</dd></div>
+    <div><dt>누적 수익률</dt><dd>${pctHtml(f.pct)}</dd></div>
+    <div><dt>최대낙폭</dt><dd>${pctHtml(f.mddPct)}</dd></div>
+    <div><dt>거래일</dt><dd>${f.days}일</dd></div>
+    <div><dt>승률</dt><dd>${esc(winText(f))} <small>${f.winDays}/${f.tradedDays}일</small></dd></div></dl>
+    <p class="lt-period">${esc(note)}</p>`;
 }
 
 export function glanceStatus(s: Snapshot | null, status: string) {
@@ -120,11 +144,13 @@ export const isLive = (d: Day | null, op?: Op | null) => !!d && !!op && d.date =
 const isCandidate = (t: Trade) => !t.carry;
 export const sold = (t?: Trade) => !!t && t.sellQty > 0;
 
+/** The recommender was stopped on purpose that day (the exporter's reason): neither 추천 없음 nor a failure. */
+const stopped = (reason?: string | null) => Boolean(reason?.startsWith('의도적 운영 중단'));
 /** Display group of a day's result: 거래 없음 / 실행 실패 are groups, the detail goes in the reason line. */
 export const resultLabel = (r: keyof typeof dayResults) => (r === 'no_pick' || r === 'not_attempted' ? '거래 없음' : r === 'pick_failed' ? '실행 실패' : dayResults[r]);
 export const resultTag = (r: keyof typeof dayResults) => tagText(resultLabel(r), LIVE_ORDER.test(r));
 export const resultDetail = (r: keyof typeof dayResults, reason: string | null) =>
-  r === 'no_pick' ? (reason && reason !== '추천 없음' ? `추천 없음 · ${reason}` : '추천 없음') : r === 'pick_failed' ? `추천 생성 실패${reason && reason !== '추천 실패' ? ` · ${reason}` : ''}` : reason;
+  stopped(reason) ? reason : r === 'no_pick' ? (reason && reason !== '추천 없음' ? `추천 없음 · ${reason}` : '추천 없음') : r === 'pick_failed' ? `추천 생성 실패${reason && reason !== '추천 실패' ? ` · ${reason}` : ''}` : reason;
 
 /** Stable links. Discord alerts use dayLink(date, event). */
 export const dayLink = (date: string, event?: string) => `/live/?date=${encodeURIComponent(date)}${event ? `&event=${encodeURIComponent(event)}` : ''}`;
@@ -170,7 +196,7 @@ export function flowOf(d: Day | null, op: Op | null | undefined, t: Trade | unde
     return mk(3, t.sellCancelState === 'confirmed' ? 'failed' : 'current', t.sellCancelState === 'confirmed' ? `${shares(t.sellQty)} 매도 · ${shares(t.heldAfter)} 계속 이월` : t.sellQty ? `일부 매도 ${t.sellQty}/${t.sellOrderQty}주` : '매도 주문 접수');
   }
   if (d.pickStatus === 'waiting' || (!d.pick && d.result === 'in_progress' && !t)) return mk(0, 'current', '추천 확인 전');
-  if (d.result === 'no_pick') return mk(0, 'failed', '추천 없음');
+  if (d.result === 'no_pick') return mk(0, 'failed', stopped(d.reason) ? '의도적 운영 중단' : '추천 없음');
   if (d.result === 'pick_failed') return mk(0, 'failed', '추천 생성 실패');
   if (!t || t.orderQty === null) return mk(1, d.result === 'not_attempted' ? 'failed' : 'current', d.result === 'not_attempted' ? '매수 미시도' : '주문 예정', ['추천 확인']);
   const n = ['추천 확인'];
@@ -208,7 +234,7 @@ function candidateHero(d: Day | null, op: Op | null | undefined, t: Trade | unde
   if (!sym) {
     if (!d) return { ...base, stage: '오늘의 매수 후보', name: '첫 추천 대기', state: DASH, amount: null };
     if (d.pickStatus === 'waiting') return { ...base, stage: '오늘의 매수 후보', name: '추천 대기', state: `${T.pick} Sonnet 1순위 확인 후 ${T.buy} 시가 단일가 매수 주문 예정`, live: now };
-    return { ...base, stage: '오늘의 매수 후보', name: d.result === 'pick_failed' ? '추천 생성 실패' : '추천 없음', state: resultDetail(d.result, d.reason) ?? '신규 매수 없음' };
+    return { ...base, stage: '오늘의 매수 후보', name: stopped(d.reason) ? '의도적 운영 중단' : d.result === 'pick_failed' ? '추천 생성 실패' : '추천 없음', state: resultDetail(d.result, d.reason) ?? '신규 매수 없음' };
   }
   const stage0 = d && !now && d.date !== op?.tradingDate ? '매수 후보' : '오늘의 매수 후보';
   if (!t || t.orderQty === null || t.orderState === 'planned' || t.orderState === 'not_sent') {

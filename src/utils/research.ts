@@ -20,6 +20,7 @@ export const PREMARKET_LABEL: Record<ModelRun['premarket']['status'], string> = 
 export type PremarketKey = ModelRun['premarket']['status'] | 'withheld';
 export function premarketState(run: ModelRun): { key: PremarketKey; label: string; note?: string } {
   const pre = run.premarket;
+  if (pre.suspended) return { key: 'withheld', label: '의도적 운영 중단', note: '추천 실패 아님' };
   if (pre.status === 'failed' && pre.reasonCode === 'EVIDENCE_ALL_EXCLUDED') {
     const n = pre.excluded.length;
     return { key: 'withheld', label: '추천 미발행', note: n > 0 ? `근거 검증 실패 · 제안 ${n}종목 모두 제외` : '근거 검증 실패' };
@@ -163,6 +164,7 @@ export type StrategyKey = 'base' | 'second' | 'filter10';
 export function executedText(run: ModelRun, key: StrategyKey): string {
   const s = run.strategy?.[key];
   if (!s) return '미연동';
+  if (run.premarket.suspended && !s.executed) return '모의 매수 없음 · 의도적 운영 중단 · 현금 유지';
   if (s.executed) return `모의 매수 실행${s.name ? ` · ${s.name}` : ''}`;
   return `모의 매수 없음${s.detail ? ` · ${s.detail}` : ' · 현금 유지'}`;
 }
@@ -350,4 +352,48 @@ export function performanceSeries(days: ResearchDay[], performance: Performance[
     return { model, name: nameOf(model), ...looks.get(model)!, points, segments, missing };
   });
   return { dates: [...dateSet].sort(), series };
+}
+
+/* ---------- strategy versions (V1, V2, ...) ---------- */
+
+/** Versions recorded on the research days, by their first day. Empty until the export carries them. */
+export function recordedVersions(days: ResearchDay[]): { id: string; start: string }[] {
+  const start = new Map<string, string>();
+  for (const d of [...days].sort((a, b) => a.data.date.getTime() - b.data.date.getTime()))
+    if (d.data.strategyVersion && !start.has(d.data.strategyVersion)) start.set(d.data.strategyVersion, isoDay(d.data.date));
+  return Array.from(start, ([id, first]) => ({ id, start: first }));
+}
+
+/**
+ * One model's cumulative inside one version: the ledger's own daily returns of that version's days, multiplied from 0%.
+ * It stops at the first day without a price (pending) - never over it. The all-period figures stay the ledger's.
+ */
+export function versionPoints(days: ResearchDay[], model: string, version: string, key: StrategyKey = 'base', net = false): { points: ChartPoint[]; pending: boolean } {
+  const points: ChartPoint[] = [];
+  let index = 1, provisional = false;
+  for (const d of [...days].sort((a, b) => a.data.date.getTime() - b.data.date.getTime())) {
+    const date = isoDay(d.data.date);
+    const s = d.data.strategyVersion === version ? d.data.models.find((m) => m.model === model)?.strategy?.[key] : undefined;
+    if (!s || s.asOf !== date) continue;
+    const day = net ? s.net?.dayPct : s.dayPct;
+    if (!isPct(day)) return { points, pending: true };
+    index *= 1 + day / 100;
+    provisional ||= !s.final;
+    points.push({ date, cum: (index - 1) * 100, provisional, unverified: false });
+  }
+  return { points, pending: false };
+}
+
+/** The table's two cells for one version. Another version's day is never shown as this version's 0%. */
+export function versionCells(days: ResearchDay[], day: ResearchDay, run: ModelRun, version: string, key: StrategyKey = 'base', net = false): { day: PerfCell; cum: PerfCell } {
+  const { points, pending } = versionPoints(days, run.model, version, key, net);
+  const last = points.at(-1);
+  const started = days.some((d) => d.data.strategyVersion === version);
+  return {
+    day: day.data.strategyVersion === version ? strategyCells(run, undefined, key, net).day
+      : { text: '—', tone: 'none', note: started ? `${version} 운용일 아님` : '운용 예정' },
+    cum: last ? { text: formatPct(last.cum), tone: tone(last.cum), period: `${shortDay(points[0]!.date)}~${shortDay(last.date)}`,
+        flags: last.provisional ? ['잠정 포함'] : [], note: pending ? '이후 가격 확정 대기' : undefined }
+      : { text: pending ? '미완료' : '집계 전', tone: 'none', note: pending ? '가격 확정 대기' : started ? undefined : '운용 예정' },
+  };
 }

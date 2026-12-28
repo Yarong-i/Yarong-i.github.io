@@ -1,45 +1,67 @@
 ---
-import { performanceSeries, isoDay, formatPct, type Performance, type ResearchDay } from '../../utils/research';
+import { performanceSeries, recordedVersions, versionPoints, isoDay, formatPct, type ChartPoint, type Performance, type ResearchDay } from '../../utils/research';
+import { versionIds } from '../../data/strategy-versions';
 import ViewToggle from '../ViewToggle.astro';
 interface Props { days: ResearchDay[]; performance: Performance[]; }
 const { days, performance } = Astro.props;
-const dates = days.filter(d => d.data.market === 'open').map(d => isoDay(d.data.date)).sort().slice(-5);
 const md = (d: string) => d.slice(5).replace('-', '.');
-// One graph per model, choice and cost basis; ViewToggle shows the same one the table shows.
-const variants = (['base', 'second'] as const).flatMap(key => [false, true].map(net => ({ rank: key === 'base' ? '1' : '2', cost: net ? 'net' : 'gross', series: performanceSeries(days, performance, key, net).series })));
-const plots = variants.flatMap(({ rank, cost, series }) => series.map(s => {
-  const points = dates.map(date => s.points.find(p => p.date === date));
-  const values = points.flatMap(p => p ? [p.cum] : []);
+const recorded = recordedVersions(days);
+const versions = recorded.length ? versionIds(recorded.map(v => v.id)) : [];
+const open = days.filter(d => d.data.market === 'open').map(d => isoDay(d.data.date)).sort();
+const pathOf = (xy: ({ x: number; y: number } | null)[]) => xy.map((p, i) => p ? `${i && xy[i - 1] ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}` : '').join(' ');
+// One graph per model, choice, cost basis and strategy version; ViewToggle shows the same one the table shows.
+// 전체 기간: the ledger's own cumulative with a dashed line where each later version starts. One version: from 0%.
+function plot(points: (ChartPoint | undefined)[], dates: string[], zero: boolean) {
+  const values = [...(zero ? [0] : []), ...points.flatMap(p => p ? [p.cum] : [])];
   const lo = values.length ? Math.floor(Math.min(...values)) : 0;
   const hi = Math.max(lo + 1, values.length ? Math.ceil(Math.max(...values)) : 1);
   const y = (v: number) => 12 + (hi - v) / (hi - lo) * 95;
-  const xy = points.map((p, i) => p ? { x: dates.length < 2 ? 142 : 5 + i / (dates.length - 1) * 275, y: y(p.cum) } : null);
-  const path = xy.map((p, i) => p ? `${i && xy[i - 1] ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}` : '').join(' ');
-  return { model: s.model, name: s.name, rank, cost, points, xy, path, y, ticks: [hi, (hi + lo) / 2, lo], latest: s.points.at(-1) };
+  const steps = dates.length - (zero ? 0 : 1);
+  const x = (i: number) => steps < 1 ? 142 : 5 + (i + (zero ? 1 : 0)) / steps * 275;
+  const xy = points.map((p, i) => p ? { x: x(i), y: y(p.cum) } : null);
+  const start = zero && points[0] ? { x: 5, y: y(0) } : null;
+  return { points, dates, xy, y, x, start, path: pathOf(start ? [start, ...xy] : xy), ticks: [hi, (hi + lo) / 2, lo], latest: points.findLast(Boolean) };
+}
+const plots = (['base', 'second'] as const).flatMap(key => [false, true].flatMap(net => {
+  const view = { rank: key === 'base' ? '1' : '2', cost: net ? 'net' : 'gross' };
+  const all = performanceSeries(days, performance, key, net);
+  const span = open.filter(d => all.dates.length && d >= all.dates[0]!);
+  return all.series.flatMap(s => [
+    { ...view, version: 'all', model: s.model, name: s.name, ...plot(span.map(d => s.points.find(p => p.date === d)), span, false),
+      marks: recorded.slice(1).filter(v => span.includes(v.start)).map(v => ({ id: v.id, i: span.indexOf(v.start) })) },
+    ...versions.map(v => {
+      const { points } = versionPoints(days, s.model, v, key, net);
+      return { ...view, version: v, model: s.model, name: s.name, marks: [], ...plot(points, points.map(p => p.date), true) };
+    }),
+  ]);
 }));
-const models = plots.filter(p => p.rank === '1' && p.cost === 'gross');
+const models = plots.filter(p => p.rank === '1' && p.cost === 'gross' && p.version === 'all');
 ---
 <section class="pc" aria-labelledby="chart-title" data-home-chart>
   <h2 id="chart-title">누적 성과 추이</h2>
-  {dates.length && plots.length ? <>
-    <ViewToggle />
+  {open.length && plots.length ? <>
+    <ViewToggle versions={versions} />
     <label>모델 선택 <select data-chart-model>{models.map(p => <option value={p.model}>{p.name}</option>)}</select></label>
     {plots.map(plot => (
-      <div data-chart-panel={plot.model} data-rank-view={plot.rank} data-cost-view={plot.cost} hidden={plot.model !== models[0]?.model}>
+      <div data-chart-panel={plot.model} data-rank-view={plot.rank} data-cost-view={plot.cost} data-version-view={plot.version} hidden={plot.model !== models[0]?.model}>
         <p class="value"><strong class:list={{ up: (plot.latest?.cum ?? 0) > 0, down: (plot.latest?.cum ?? 0) < 0 }}>{plot.latest ? formatPct(plot.latest.cum) : '집계 전'}</strong>
-          {plot.latest && <small>{md(plot.latest.date)} 기준{plot.latest.provisional && ' · 잠정 포함'}{plot.latest.unverified && ' · 미대조 포함'}</small>}</p>
-        <svg viewBox="0 0 338 137" role="img" aria-label={`${plot.name} ${plot.rank}순위 최근 거래일 누적 모의 수익률, ${plot.cost === 'net' ? '비용 후 추정' : '비용 전'}`}>
+          {plot.latest ? <small>{plot.version !== 'all' && `${plot.version} · ${md(plot.dates[0]!)}부터 · `}{md(plot.latest.date)} 기준{plot.latest.provisional && ' · 잠정 포함'}{plot.latest.unverified && ' · 미대조 포함'}</small>
+            : <small>{plot.version !== 'all' && !recorded.some(v => v.id === plot.version) ? `${plot.version} 운용 예정` : '집계된 거래일이 없습니다'}</small>}</p>
+        {plot.latest && <>
+        <svg viewBox="0 0 338 137" role="img" aria-label={`${plot.name} ${plot.rank}순위 ${plot.version === 'all' ? '전체 기간' : `전략 ${plot.version}`} 누적 모의 수익률, ${plot.cost === 'net' ? '비용 후 추정' : '비용 전'}${plot.marks.map(m => `, ${md(plot.dates[m.i]!)} ${m.id} 적용`).join('')}`}>
           {plot.ticks.map(t => <g><line x1="5" x2="283" y1={plot.y(t)} y2={plot.y(t)} /><text x="336" y={plot.y(t) + 4} text-anchor="end">{t}%</text></g>)}
+          {plot.marks.map(m => <g class="mark"><line x1={plot.x(m.i)} x2={plot.x(m.i)} y1="4" y2="112" /><text x={plot.x(m.i) + (plot.x(m.i) > 220 ? -4 : 4)} y="10" text-anchor={plot.x(m.i) > 220 ? 'end' : 'start'}>{m.id} 적용</text></g>)}
           <path d={plot.path} />
-          {plot.xy.map((p, j) => p && <circle cx={p.x} cy={p.y} r="3.5"><title>{dates[j]} · {formatPct(plot.points[j]!.cum)}</title></circle>)}
-          <text x="5" y="132">{md(dates[0]!)}</text>{dates.length > 1 && <text x="281" y="132" text-anchor="end">{md(dates.at(-1)!)}</text>}
+          {plot.start && <circle cx={plot.start.x} cy={plot.start.y} r="2.5"><title>시작 0%</title></circle>}
+          {plot.xy.map((p, j) => p && (plot.xy.length <= 10 || j === plot.xy.findLastIndex(Boolean)) && <circle cx={p.x} cy={p.y} r="3.5"><title>{plot.dates[j]} · {formatPct(plot.points[j]!.cum)}</title></circle>)}
+          <text x="5" y="132">{plot.version === 'all' ? md(plot.dates[0]!) : '시작 0%'}</text>{(plot.dates.length > 1 || plot.version !== 'all') && <text x="281" y="132" text-anchor="end">{md(plot.dates.at(-1)!)}</text>}
         </svg>
-        <details><summary>날짜별 수치</summary>
-          <dl>{dates.map((d, j) => <div><dt>{md(d)}</dt><dd>{plot.points[j] ? formatPct(plot.points[j]!.cum) : '기록 없음'}</dd></div>)}</dl>
-        </details>
+        <details><summary>최근 날짜별 수치</summary>
+          <dl>{plot.dates.map((d, j) => <div><dt>{md(d)}</dt><dd>{plot.points[j] ? formatPct(plot.points[j]!.cum) : '기록 없음'}</dd></div>).slice(-10)}</dl>
+        </details></>}
       </div>
     ))}
-    <p class="note">최근 {dates.length}거래일 · <span data-rank-view="1">1순위</span><span data-rank-view="2">2순위</span> 누적 모의 수익률 · <span data-cost-view="gross">비용 차감 전</span><span data-cost-view="net">비용 후 추정</span></p>
+    <p class="note"><span data-version-view="all">전체 기간</span>{versions.map(v => <span data-version-view={v}>전략 {v}만 · 0%에서 시작</span>)} · <span data-rank-view="1">1순위</span><span data-rank-view="2">2순위</span> 누적 모의 수익률 · <span data-cost-view="gross">비용 차감 전</span><span data-cost-view="net">비용 후 추정</span></p>
   </> : <p class="note">집계된 모의 성과가 없습니다.</p>}
 </section>
 <script>
@@ -63,7 +85,7 @@ const models = plots.filter(p => p.rank === '1' && p.cost === 'gross');
   small, .note { color: var(--muted); font-size: .85rem; }
   svg { display: block; width: 100%; height: auto; }
   svg line { stroke: var(--line-strong); } svg path { fill: none; stroke: #e5e7eb; stroke-width: 2; } svg circle { fill: var(--text); }
-  svg text { fill: var(--muted); font: 12px var(--body); } details { margin-top: .6rem; }
+  svg .mark line { stroke: #F5C451; stroke-dasharray: 3 3; } svg text { fill: var(--muted); font: 12px var(--body); } svg .mark text { fill: #F5C451; font-weight: 700; } details { margin-top: .6rem; }
   summary { padding: .5rem 0; cursor: pointer; }
   dl { margin: 0; } dl div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: .3rem 0; }
   dd { font-variant-numeric: tabular-nums; }

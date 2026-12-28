@@ -29,6 +29,9 @@
 // - Only the fields listed in the export are written; nothing is computed here. A figure the research system could
 //   not compute yet (a missing price) is null with its reason (dayPending / cumPending / cumulativePending) and is
 //   copied as it is - never turned into 0, cash or an earlier figure. When the price is filled the day is revised.
+// - strategyVersion (the day's strategy version) is the export's; adding it alone does not touch updatedAt. On a day the
+//   export marks `suspended` (recommender stopped on purpose) every model without a recommendation gets
+//   premarket.suspended, so the site says 의도적 운영 중단 instead of 실행 실패; the earlier text stays in premarketHistory.
 // - A model that is no longer in the export (disabled later) keeps every record already published here.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -238,12 +241,20 @@ for (const day of exp.days) {
   for (const c of [...(day.corrections ?? []), ...dayChanges]) {
     if (!record.corrections.some((x) => x.at === c.at && (x.ticker ?? null) === (c.ticker ?? null))) { record.corrections.push(c); notes.push('correction'); }
   }
+  if (day.suspended) for (const e of record.models) {
+    const pre = e.premarket;
+    if (pre.suspended || !['failed', 'pending'].includes(pre.status) || pre.picks?.length) continue;
+    if (existing && pre.status === 'failed') (e.premarketHistory ??= []).push({ replacedAt: now, reason: 'suspended', premarket: pre });
+    e.premarket = { ...pre, suspended: true, detail: '의도적으로 추천을 멈춘 날입니다. 추천 실행 실패가 아닙니다.' };
+    notes.push(`${e.short ?? e.model}:suspended`);
+  }
+  if (day.strategyVersion && record.strategyVersion !== day.strategyVersion) { record.strategyVersion = day.strategyVersion; notes.push('version'); }
   for (const r of day.models.flatMap((m) => m.runs ?? [])) if (!record.source.runs.includes(r)) record.source.runs.push(r);
 
   if (!existing) { record.source.origins.push(ORIGIN); stats.added += 1; console.log(`add    ${day.date} ${day.models.map((m) => `${m.short}:${m.premarket.status}`).join(' ')}`); write(target, record); continue; }
   if (!notes.length) { stats.unchanged += 1; continue; }
   if (!record.source.origins.includes(ORIGIN)) record.source.origins.push(ORIGIN);
-  record.updatedAt = now;
+  if (notes.some((n) => n !== 'version')) record.updatedAt = now;
   stats.updated += 1;
   console.log(`update ${day.date} ${notes.join(', ')}`);
   write(target, record);

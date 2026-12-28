@@ -1,0 +1,17 @@
+---
+// Home: the live result of the whole period or of one strategy version, under the account figures. The browser swaps
+// the figures (live-trading-client) and keeps the chosen version over every automatic refresh.
+import { versionHtml } from '../utils/live-trading-view';
+import type { Versions } from '../utils/live-trading';
+import { versionIds } from '../data/strategy-versions';
+interface Props { versions: Versions | null }
+const { versions } = Astro.props;
+const ids = versionIds(versions?.versions.map((v) => v.id) ?? []);
+---
+<section class="lt-versions" aria-label="전략 버전별 실전 성과" data-live-versions hidden={!versions}>
+  <div class="lt-modes" role="group" aria-label="전략 버전 선택">
+    {['all', ...ids].map((id) => <button type="button" data-live-version={id} aria-pressed={id === 'all' ? 'true' : 'false'}>{id === 'all' ? '전체 기간' : id}</button>)}
+  </div>
+  <div data-live-version-body aria-live="polite" set:html={versions ? versionHtml(versions, 'all') : ''} />
+  <a class="lt-ver-more" href="/live/#versions">버전별 비교 →</a>
+</section>

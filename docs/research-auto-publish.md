@@ -93,6 +93,11 @@ The data repository's GITHUB_TOKEN cannot start a workflow in this repository, s
   keeps that day's own ledger snapshot.
 - There is no 10-point filter strategy in the source; the site shows 미연동.
 
+- `strategyVersion` (day) is the version stored by that morning's operating run; runs from before versions were stored
+  are V1. `suspended` marks a day the recommender was stopped on purpose; the importer sets `premarket.suspended`.
+- One version's cumulative on the site multiplies the ledger's daily returns of that version's days from 0%. The
+  all-period cumulative stays the ledger's own figure.
+
 ## Still missing in the research system
 
 See `docs/research-system-gaps.md`.

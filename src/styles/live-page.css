@@ -217,3 +217,16 @@
 
 .live-page .record-key { margin: .4rem 0 1rem; color: var(--muted); font-size: .84rem; }
 .live-page .runs .lp-pick { white-space: nowrap; }
+
+.live-page .lp-months tr.part th, .live-page .lp-months tr.part td { color: var(--muted); padding-top: .3rem; font-weight: 500; }
+.live-page .lp-months tr.part th { padding-left: .9rem; }
+.live-page .lp-months tbody tr.part { border-top: 0; }
+.live-page .lp-versions { display: grid; gap: .4rem; margin-top: .9rem; scroll-margin-top: 6rem; }
+.live-page .lp-versions h3 { margin: 0; color: var(--muted); font: 700 .8rem var(--body); letter-spacing: .06em; }
+.live-page .lp-versions table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.live-page .lp-versions th, .live-page .lp-versions td { padding: .45rem 0 .45rem .6rem; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line); font: 700 .95rem/1.35 var(--body); }
+.live-page .lp-versions tbody th { padding-left: 0; text-align: left; color: var(--muted); font-weight: 600; font-size: .85rem; }
+.live-page .lp-versions small { display: block; color: var(--faint); font: 500 .74rem/1.35 var(--body); }
+.live-page .lp-versions td.period { font-size: .85rem; }
+.live-page .lp-ver { color: var(--faint); font: 500 .78rem var(--body); }
+@media (max-width: 640px) { .live-page .lp-versions th, .live-page .lp-versions td { font-size: .82rem; } .live-page .lp-versions td.period { font-size: .74rem; } }

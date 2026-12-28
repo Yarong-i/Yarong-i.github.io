@@ -7,13 +7,16 @@
 // A stock's open→close change is never put in their place. Models are never mixed across trading days.
 import type { Performance, ResearchDay } from '../utils/research';
 import {
-  premarketState, formatStamp, homePicks, isoDay, latestPerformance, modelSlug, noSecondState, ranked, strategyCells, tableNames,
+  premarketState, formatStamp, homePicks, isoDay, latestPerformance, modelSlug, noSecondState, ranked, recordedVersions, strategyCells, tableNames,
+  versionCells,
 } from '../utils/research';
 import ViewToggle from './ViewToggle.astro';
+import { versionIds, versionName } from '../data/strategy-versions';
 // titled: the page already heads this block (Home's 오늘의 추천), so the label is kept only when the record is
 // not today's (최근 주식 연구 · 최근 기록) and removed when it is - the two titles never repeat.
-interface Props { day?: ResearchDay; performance?: Performance[]; titled?: boolean; }
-const { day, performance = [], titled = false } = Astro.props;
+// days: every research day, for the figures of one strategy version (전략 버전 filter).
+interface Props { day?: ResearchDay; days?: ResearchDay[]; performance?: Performance[]; titled?: boolean; }
+const { day, days = [], performance = [], titled = false } = Astro.props;
 const iso = day ? isoDay(day.data.date) : undefined;
 const parts = day ? Object.fromEntries(new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
   .formatToParts(day.data.date).map((p) => [p.type, p.value])) : {};
@@ -28,6 +31,8 @@ const startDate = starts.length === 1 ? starts[0]
 const short = (d?: string) => (d ? d.slice(5).replace('-', '.') : undefined);
 const runs = day?.data.models ?? [];
 const names = tableNames(runs);
+const recorded = recordedVersions(days);
+const versions = recorded.length ? versionIds(recorded.map((v) => v.id)) : [];
 const views = ([['1', 'base'], ['2', 'second']] as const).map(([rank, key]) => ({
   rank,
   rows: runs.map((run) => {
@@ -35,7 +40,8 @@ const views = ([['1', 'base'], ['2', 'second']] as const).map(([rank, key]) => (
     const second = ranked(run, 2);
     const picks = rank === '1' ? homePicks(run) : second ? [second] : [];
     return { run, picks, state: rank === '1' ? premarketState(run) : noSecondState(run),
-      gross: strategyCells(run, latest, key), net: strategyCells(run, latest, key, true) };
+      gross: strategyCells(run, latest, key), net: strategyCells(run, latest, key, true),
+      versions: versions.map((v) => ({ v, gross: versionCells(days, day!, run, v, key), net: versionCells(days, day!, run, v, key, true) })) };
   }),
 }));
 // 성과 기준 보기: each model's own period and the source's flags (only when the source states them).
@@ -60,23 +66,25 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
 
   {day && day.data.market === 'open' && day.data.models.length > 0 && (
     <>
-      <ViewToggle />
-      <p class="perf-label"><strong><span data-rank-view="1">기본 1순위 전략</span><span data-rank-view="2">2순위 연구 기록</span> · 모의 성과</strong>{startDate ? <span>누적 시작 {short(startDate)}</span> : starts.length > 1 && <span>누적 기간은 모델별</span>}<span><span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> · 실제 주문 아님</span></p>
+      <ViewToggle versions={versions} />
+      <p class="perf-label">{versions.length > 0 && <span class="ver"><span data-version-view="all">전체 기간</span>{versions.map((v) => <span data-version-view={v}>전략 {v} · {versionName(v)}{!recorded.some((r) => r.id === v) && ' · 운용 예정'}</span>)}</span>}<strong><span data-rank-view="1">기본 1순위 전략</span><span data-rank-view="2">2순위 연구 기록</span> · 모의 성과</strong>{startDate ? <span data-version-view="all">누적 시작 {short(startDate)}</span> : starts.length > 1 && <span data-version-view="all">누적 기간은 모델별</span>}<span><span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> · 실제 주문 아님</span></p>
       <table class="picks">
         <caption class="sr-only">{iso} 모델별 추천과 모의 성과</caption>
         <thead><tr><th scope="col">모델</th><th scope="col">추천 종목</th><th scope="col" class="num c-score">점수</th><th scope="col" class="num c-day">하루 수익률</th><th scope="col" class="num c-cum">누적 수익률</th></tr></thead>
-        {views.flatMap(({ rank, rows: list }) => list.map(({ run, picks, state, gross, net }) => {
+        {views.flatMap(({ rank, rows: list }) => list.map(({ run, picks, state, gross, net, versions: byVersion }) => {
           const rows = Math.max(picks.length, 1);
           const link = `${href}#${modelSlug(run.model)}`;
           const sent = formatStamp(run.premarket.publishedAt, false);
-          const perfCells = ([['하루 수익률', gross.day, net.day], ['누적 수익률', gross.cum, net.cum]] as const).map(([label, c, n]) => (
+          const perfCells = ([['하루 수익률', 'day'], ['누적 수익률', 'cum']] as const).map(([label, part]) => (
             <td rowspan={rows} class="num perf" data-label={label}>
+              {[{ v: 'all', gross, net }, ...byVersion].map(({ v, gross: g, net: e }) => { const c = g[part], n = e[part]; return <span class="scope" data-version-view={v}>
               {/* The return on the first line (lined up with the header); its state on a smaller line under it. */}
               <span class:list={['v', c.tone]} data-cost-view="gross">{c.text}</span>
               <span class:list={['v', n.tone]} data-cost-view="net">{n.text}</span>
               {c.note && <small class="note">{c.note}</small>}
               {c.period && <small class="period">{c.period}</small>}
               {c.flags && c.flags.length > 0 && <small class="flags">{c.flags.join(' · ')}</small>}
+              </span>; })}
             </td>
           ));
           const modelCell = (
@@ -120,6 +128,7 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
         <summary>성과 기준 보기</summary>
         <div class="basis-body">
           <p>누적은 모델마다 자기 시작일부터 기준일까지의 모의 성과입니다. 1순위와 2순위는 따로 누적하며, 추천이 없거나 실패한 날은 현금(0%)입니다. 시작일이 다른 모델의 누적은 같은 기간의 결과가 아니며, 수익률 순위를 매기지 않습니다.</p>
+          {versions.length > 0 && <p>전략 버전은 그날 운영 추천을 만든 버전입니다({recorded.map((r) => `${r.id} ${short(r.start)}부터`).join(', ')}). 버전별 누적은 그 버전 날짜의 하루 수익률만 0%에서 다시 곱한 값이고, 전체 기간 누적은 이어서 곱한 기존 값 그대로입니다. 의도적으로 추천을 멈춘 날은 당시 쓰던 버전의 현금(0%) 날로 셉니다.</p>}
           <p>비용 후 추정은 실전 계좌에서 확인한 수수료(매수·매도 각 0.0136%)와 매도 세금 0.20%를 뺀 값입니다. 호가 차이와 시장 충격은 들어 있지 않으며, 실전 운용의 실제 손익이 아닙니다.</p>
           {views.map(({ rank, rows }) => <dl data-rank-view={rank}>
             {rows.map(({ run, gross: { basis: b } }) => {
@@ -184,6 +193,8 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
   .state { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: .7rem 0; border-block: 1px solid var(--line); color: var(--muted); }
   .state strong { color: var(--text); }
   .perf-label { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin: 0; color: var(--faint); font-size: .78rem; }
+  .perf-label .ver { color: var(--muted); font-weight: 700; }
+  .scope { display: contents; }
   .perf-label strong { color: var(--text); font: 700 .82rem var(--body); }
 
   .picks { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

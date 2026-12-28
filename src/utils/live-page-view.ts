@@ -3,15 +3,16 @@
 // that date's operating model (embedded at build); the trading part from the live archive. They are linked only by
 // date + operating model + ticker; without that evidence the page says 미연동. Live P&L is never the mock P&L.
 import type { z } from 'astro/zod';
-import { formatTime, labels, capitalCarries, VALUATION_LABEL, MONTH_STATUS, type Capital } from './live-trading';
+import { formatTime, labels, capitalCarries, VALUATION_LABEL, MONTH_STATUS, type Capital, type Versions, type VersionFigures } from './live-trading';
 import type { snapshotSchema, indexSchema, daySummary } from './live-trading';
 import type { LiveResearchDay } from './live-research';
 import {
   dailyNetHtml, esc, tagText, tag, empty, won, shares, pnlHtml, pctHtml, kstDay, kstClock, isLive, sold, resultLabel, resultDetail,
-  eventsOf, timelineHtml, tradeHtml, dayLink, stockHeroes,
+  eventsOf, timelineHtml, tradeHtml, dayLink, stockHeroes, periodText, winText,
 } from './live-trading-view';
 import { liveModels, modelArchive, modelRowsByDate, modelWaiting, positions, type LiveModel } from './live-models';
 import { modelSlug } from './model-slug';
+import { versionIds, versionName } from '../data/strategy-versions';
 type Snapshot = z.infer<typeof snapshotSchema>;
 type Index = z.infer<typeof indexSchema>;
 type Day = z.infer<typeof daySummary>;
@@ -113,7 +114,8 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
         <div><dt>평가가격 기준일 <small>${esc(VALUATION_LABEL[cap.valuation ?? 'none'])}</small></dt><dd>${cap.priceDate ? esc(dot(cap.priceDate)) : DASH}</dd></div>` : ''}
       </dl>
       <p class="lp-account-period">${esc(dot(cap.since))}~${esc(dot(cap.through))} 마감 기준 · 비용 차감 후 · ${cap.days}거래일${ownFrom ? ` · ${ownFrom}부터 전용 운용자금 기준` : ''}${cap.pendingFrom ? ` · ${esc(dot(cap.pendingFrom))}부터 ${esc(cap.why ?? '확인 중')}` : ''}</p>
-      ${monthsHtml(cap)}
+      ${monthsHtml(cap, ix.strategyVersions)}
+      ${versionsHtml(ix.strategyVersions)}
     </section>` : '';
   return `<div class="lp-today">
     ${account}
@@ -137,18 +139,64 @@ export function topHtml(ix: Index | null, research: LiveResearchDay[], failed: b
 }
 
 // Month rows from the server, newest first. The goal is shown as decided only for a closed month.
-function monthsHtml(cap: Capital) {
+// Strategy versions side by side: figures as rows, so the table stays readable on a phone.
+function versionsHtml(sv?: Versions) {
+  if (!sv) return '';
+  const cols: { id: string; f?: VersionFigures }[] = [{ id: 'all', f: sv.all },
+    ...versionIds(sv.versions.map((v) => v.id)).map((id) => ({ id, f: sv.versions.find((v) => v.id === id) }))];
+  const wait = '<span class="lt-flat">집계 전</span>';
+  const row = (label: string, cell: (f: VersionFigures) => string) =>
+    `<tr><th scope="row">${label}</th>${cols.map(({ f }) => `<td>${!f ? '<span class="lt-flat">운용 예정</span>' : f.pct === null ? wait : cell(f)}</td>`).join('')}</tr>`;
+  const carried = cols.some(({ f }) => f?.unrealized);
+  const models = sv.all.models.map((m) => row(`${esc(m.model.replace(/^Claude /, ''))} 순손익<small>수익률 기여도</small>`, (f) => {
+    const x = f.models.find((y) => y.model === m.model);
+    return x ? `${pnlHtml(x.total)}<small>${x.contribPct > 0 ? '+' : ''}${x.contribPct.toFixed(2)}%p</small>` : DASH;
+  })).join('');
+  const stops = sv.all.suspendedDays > 0;
+  return `<div class="lp-versions" id="versions"><h3>전략 버전별 성과</h3>
+    <table><caption class="sr-only">전략 버전별 실전 성과 비교</caption>
+      <thead><tr><td></td>${cols.map(({ id }) => `<th scope="col">${id === 'all' ? '전체 기간' : `${esc(id)}<small>${esc(versionName(id))}</small>`}</th>`).join('')}</tr></thead>
+      <tbody><tr><th scope="row">적용 기간</th>${cols.map(({ f }) => `<td class="period">${!f ? '<span class="lt-flat">운용 예정</span>' : `${esc(periodText(f))}${f.settledThrough ? `<small>이월분 ${esc(dot(f.settledThrough))} 정리</small>` : ''}`}</td>`).join('')}</tr>
+      ${row('거래일 수', (f) => `${f.days}일${f.suspendedDays ? `<small>의도적 운영 중단 ${f.suspendedDays}일 포함</small>` : ''}`)}
+      ${row('실제 매매일 수', (f) => `${f.tradedDays}일`)}
+      ${row('비용 전 실현손익', (f) => pnlHtml(f.gross))}
+      ${row('수수료 및 세금', (f) => esc(won(f.costs)))}
+      ${row('비용 후 순손익', (f) => pnlHtml(f.net))}
+      ${carried ? row('이월 평가손익', (f) => pnlHtml(f.unrealized)) : ''}
+      ${row('누적 수익률', (f) => pctHtml(f.pct))}
+      ${row('최대낙폭', (f) => pctHtml(f.mddPct))}
+      ${row('승률', (f) => `${esc(winText(f))}<small>${f.winDays}/${f.tradedDays}일</small>`)}
+      ${models}</tbody></table>
+    <details class="basis"><summary>버전별 계산 기준</summary><div class="basis-body">
+      <p>전략 버전은 그날 장전 운영 추천을 만든 버전입니다. 각 버전은 처음 쓰인 날의 지수를 100으로 두고 따로 계산하며, 최대낙폭도 그 안에서만 잽니다. 전체 기간은 기존처럼 끊지 않고 곱한 값이고, 버전별 수익률을 이어서 곱하면 전체 수익률과 같습니다.</p>
+      <p><strong>전환일의 이월 보유</strong> 주식은 매수한 날의 버전에 속합니다. 다음 버전으로 바뀐 뒤에 팔아도 매도 손익·매도 비용·마감 평가손익은 매수한 버전에만 넣고, 새 버전에는 넣지 않습니다. 같은 모델이 같은 종목을 두 버전에서 샀으면 먼저 산 주식부터 판 것으로 봅니다. 한 모델이 하루에 두 버전의 주식을 거래하면 수수료는 거래금액, 세금은 매도금액 비율로 나눕니다. 그날 수익률은 이전 버전의 성과를 먼저, 새 버전의 성과를 그다음에 반영합니다.</p>
+      <p><strong>승률</strong> 체결이 있던 날 가운데 비용을 뺀 그날 성과가 이익인 날의 비율입니다. <strong>실제 매매일</strong>은 그 버전의 주식이 체결된 날이라, 전환 뒤의 이월분 매도일도 매수한 버전에 셉니다. 그래서 두 버전의 매매일 합은 전체보다 많을 수 있습니다.</p>
+      <p><strong>모델별 기여도</strong> 그 모델의 손익이 누적 수익률에 보탠 크기(%p)입니다. 모델별 값을 더하면 누적 수익률과 같습니다(반올림 차이 제외).</p>
+      ${stops ? '<p><strong>의도적 운영 중단</strong> 추천을 일부러 멈춘 날입니다. 추천 실행 실패와 구분하며, 당시 쓰던 버전의 거래일(신규 매수 없음)로 셉니다.</p>' : ''}
+      <p>아직 확정된 거래일이 없는 버전은 0%로 쓰지 않고 ‘운용 예정’이나 ‘집계 전’으로 표시합니다. 주식 연구의 모의 성과는 시작일과 계산이 다르므로 섞지 않습니다.</p>
+    </div></details></div>`;
+}
+
+function monthsHtml(cap: Capital, sv?: Versions) {
   if (!cap.months?.length) return '';
   const goal = cap.monthGoalPct ?? 3;
   const rows = cap.months.map((m) => {
     const [y, mo] = m.month.split('-');
+    const parts = (sv?.versions ?? []).flatMap((v) => v.months.filter((x) => x.month === m.month).map((x) => ({ id: v.id, ...x })));
+    // More than one version in the month: each one's part of it, without a goal verdict.
+    const partRows = parts.length < 2 ? '' : parts.map((x) => `<tr class="part"><th scope="row" class="month">${esc(x.id)} 구간<small>${esc(dot(x.from))}~${esc(dot(x.through))}</small></th>
+      <td class="num" data-label="구간 순손익">${pnlHtml(x.total)}</td>
+      <td class="num" data-label="구간 수익률">${pctHtml(x.pct)}</td>
+      <td class="num" data-label="최대낙폭">${DASH}</td>
+      <td class="goal" data-label="월 목표">부분 기간 · 평가 안 함</td>
+      <td data-label="집계 상태">${DASH}</td></tr>`).join('');
     const verdict = m.partial ? '평가 제외(부분 운용)' : m.status !== 'closed' || m.goalMet === null ? '확정 전' : m.goalMet ? '달성' : '미달';
     return `<tr><th scope="row" class="month">${esc(`${y}년 ${Number(mo)}월`)}${m.partial && m.from ? `<small>부분 운용 · ${esc(dot(m.from))}부터</small>` : ''}</th>
       <td class="num" data-label="월간 순손익">${pnlHtml(m.net)}</td>
       <td class="num" data-label="월간 수익률">${pctHtml(m.pct)}</td>
       <td class="num" data-label="월간 최대낙폭">${pctHtml(m.mddPct)}</td>
       <td class="goal" data-label="월 목표 ${esc(goal)}%">${esc(verdict)}</td>
-      <td data-label="집계 상태">${tagText(MONTH_STATUS[m.status], m.status === 'open')}</td></tr>`;
+      <td data-label="집계 상태">${tagText(MONTH_STATUS[m.status], m.status === 'open')}</td></tr>${partRows}`;
   }).join('');
   return `<div class="lp-months"><h3>월별 성과</h3>
     <table><caption class="sr-only">월별 실전 성과 (최신순)</caption>
@@ -162,10 +210,11 @@ export function recordsHtml(ix: Index | null, research: LiveResearchDay[], faile
   if (!ix) return { html: empty(failed ? '날짜별 기록 연결 실패' : '날짜별 기록 확인 중'), count: 0 };
   const dates = [...modelRowsByDate(ix)].sort(([a], [b]) => b.localeCompare(a));
   const items = dates.map(([date, rows]) => {
+    const version = ix.days.find((d) => d.date === date)?.strategyVersion;
     const lines = liveModels.filter((model) => rows.has(model.id)).map((model) => `<li><a href="${esc(modelLink(date, model))}">
       <span class="model">${esc(model.short)}</span><span class="picks">${picksCell(runFor(research, date, model))}</span>
     </a></li>`).join('');
-    return `<li><a class="day-date" href="${esc(dayLink(date))}"><time datetime="${esc(date)}">${esc(date.replaceAll('-', '. '))}. (${esc(dow(date))})</time></a>
+    return `<li><a class="day-date" href="${esc(dayLink(date))}"><time datetime="${esc(date)}">${esc(date.replaceAll('-', '. '))}. (${esc(dow(date))})</time>${version ? ` <small class="lp-ver">전략 ${esc(version)}</small>` : ''}</a>
       <ul class="runs">${lines}</ul></li>`;
   });
   return { html: items.length ? `<ol class="days">${items.join('')}</ol>` : empty('아직 운영일이 없습니다'), count: dates.length };
@@ -234,6 +283,7 @@ export function dayDetailHtml(date: string, archive: Snapshot | null, research: 
   const f = focus ? events.find((e) => e.id === focus) : undefined;
   const meta = `<dl class="meta-grid">
       <div><dt>운영 모델</dt><dd>${esc(run?.name ?? model.name)}${run ? ` <small>${esc(run.model)}</small>` : ''}</dd></div>
+      ${d?.strategyVersion ? `<div><dt>전략 버전</dt><dd>${esc(d.strategyVersion)} <small>${esc(versionName(d.strategyVersion))}</small></dd></div>` : ''}
       <div><dt>실전 상태</dt><dd>${esc(status)}</dd></div>
       <div><dt>기준</dt><dd>${d ? (live && s ? `마지막 확인 ${esc(kstClock(s.updatedAt, 5))} KST` : '그날 마감 기준') : DASH}</dd></div>
       <div><dt>마지막 정상 확인</dt><dd>${s ? esc(formatTime(s.updatedAt)) : DASH}</dd></div>
@@ -277,7 +327,7 @@ export function dayDetailHtml(date: string, archive: Snapshot | null, research: 
         const rb = bd ? runFor(research, bd, model) : undefined;
         const lk = bd ? linkState(rb, t.symbol) : null;
         const origin = !bd ? '최초 매수 추천: 미연동 · 최초 매수일을 하나로 특정할 수 없음'
-          : lk!.key === 'linked' ? `최초 매수 추천: <a href="${esc(modelLink(bd, model))}">${esc(longDate(bd))} ${esc(rb!.run!.name)} · ${esc(lk!.pick!.name)} ${esc(lk!.pick!.ticker)} · ${esc(rankText(lk!.pick!))}${lk!.pick!.score !== null ? ` ${lk!.pick!.score}점` : ''}</a>`
+          : lk!.key === 'linked' ? `최초 매수 추천: <a href="${esc(modelLink(bd, model))}">${esc(longDate(bd))} ${esc(rb!.run!.name)} · ${esc(lk!.pick!.name)} ${esc(lk!.pick!.ticker)} · ${esc(rankText(lk!.pick!))}${lk!.pick!.score !== null ? ` ${lk!.pick!.score}점` : ''}</a>${rb!.version ? ` · 전략 ${esc(rb!.version)} 매수분` : ''}`
           : `최초 매수 ${esc(longDate(bd))} · ${esc(lk!.text)}`;
         return `<h3 class="lp-carry">이월 보유 · 매도 우선 — ${esc(t.name ?? t.symbol)} <small>${esc(t.symbol)}</small></h3><p class="lp-origin">${origin}</p>${tradeHtml(t)}`;
       }).join('')}

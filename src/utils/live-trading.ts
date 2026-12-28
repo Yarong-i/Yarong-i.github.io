@@ -43,6 +43,7 @@ export const dayResults = {
 } as const;
 const stockRef = z.object({ symbol: z.string().regex(/^\d{6}$/), name: z.string().nullable() });
 const resultSchema = z.enum(Object.keys(dayResults) as [keyof typeof dayResults, ...(keyof typeof dayResults)[]]);
+const versionId = z.string().regex(/^V\d+$/);
 export const daySummary = z.object({
   date: z.iso.date(), model: z.string(), result: resultSchema, reason: z.string().nullable(),
   symbol: z.string().nullable(), name: z.string().nullable(),
@@ -52,6 +53,7 @@ export const daySummary = z.object({
   buyAmount: number, sellAmount: number, realizedPnl: z.number(), unrealizedPnl: z.number().nullable(),
   fee: qty, tax: qty, costConfirmed: z.boolean(), reportAt: z.iso.datetime({ offset: true }).nullable(),
   heldAfter: number, trades: z.array(tradeRow),
+  strategyVersion: versionId.optional(),   // of that morning's recommendation run
 });
 export const operatorSchema = z.object({
   model: z.string().min(1), since: z.iso.date(), through: z.iso.date(),
@@ -60,7 +62,7 @@ export const operatorSchema = z.object({
   closedTrades: number.int().nullable(), winningTrades: number.int().nullable(),
   costBasis: z.enum(['net', 'gross', 'unknown']), returnMethod: z.string().min(1).nullable(),
 });
-const indexDay = daySummary.pick({ date: true, result: true, reason: true, symbol: true, name: true, stocks: true, buyAmount: true, realizedPnl: true, heldAfter: true, costConfirmed: true })
+const indexDay = daySummary.pick({ date: true, result: true, reason: true, symbol: true, name: true, stocks: true, buyAmount: true, realizedPnl: true, heldAfter: true, costConfirmed: true, strategyVersion: true })
     .extend({ model: z.string().optional(), sellAmount: number.optional() });
 /** Server-computed account return on each trading day's operating base (KIS 미수없는매수금액 before the first order),
  *  chained over the days, with its max drawdown. Results only: the base amounts are never published. */
@@ -88,12 +90,26 @@ export const monthNow = (c: Capital | null | undefined) => c?.months?.find((m) =
 export const capitalCarries = (c: Capital | null | undefined) => Boolean(c && ((c.carriedQty ?? 0) > 0 || (c.unrealized ?? 0) !== 0));
 export const VALUATION_LABEL = { none: '', confirmed: '평가 확정', provisional: '잠정 종가 · 다음 거래일 확정', stale: '직전 가격 사용' } as const;
 export type Capital = z.infer<typeof capitalSchema>;
+/** The live result attributed to strategy versions by the server (`all` = the same total as capitalReturn). A share
+ *  belongs to the version of the day it was bought. Null figures: nothing confirmed yet, never 0. */
+const versionFigures = z.object({
+  from: z.iso.date(), through: z.iso.date().nullable(), settledThrough: z.iso.date().optional(),
+  days: number.int(), tradedDays: number.int(), winDays: number.int(), suspendedDays: number.int(),
+  gross: z.number().nullable(), costs: z.number().nullable(), net: z.number().nullable(), unrealized: z.number().nullable(), total: z.number().nullable(),
+  pct: z.number().nullable(), mddPct: z.number().nullable(),
+  models: z.array(z.object({ model: z.string(), total: z.number(), contribPct: z.number() })),
+  months: z.array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), from: z.iso.date(), through: z.iso.date(), days: number.int(), total: z.number(), pct: z.number() })),
+});
+export const versionsSchema = z.object({ all: versionFigures, versions: z.array(versionFigures.extend({ id: versionId })) });
+export type VersionFigures = z.infer<typeof versionFigures>;
+export type Versions = z.infer<typeof versionsSchema>;
 /** live/index.json: the public list of operating days (the bucket cannot be listed). */
 export const indexSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), model: z.string(), startDate: z.iso.date().nullable(),
   operators: z.array(operatorSchema).optional(),
   days: z.array(indexDay.extend({ modelSummaries: z.array(indexDay.required({ model: true })).optional() })),
   capitalReturn: capitalSchema.nullable().optional(),
+  strategyVersions: versionsSchema.optional(),
 });
 export const snapshotSchema = z.object({
   version: z.literal(1), updatedAt: z.iso.datetime({ offset: true }), records: z.array(record),
