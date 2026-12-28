@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ResearchToday from '../../components/ResearchToday.astro';
+import V2Record from '../../components/V2Record.astro';
 import {
   EXPOSURES, FILTER_SCORE, POSTMARKET_LABEL, premarketState, STRATEGY_LABEL,
   displayName, formatPct, formatResearchDate, formatStamp, getPerformance, getResearchDays, isoDay, isPct, modelSlug, modelsIn,
@@ -50,8 +51,10 @@ const md = (d?: Date) => (d ? isoDay(d).slice(5).replace('-', '.') : '');
       </div>
     </div>
 
+    <V2Record />
+
     <section id="strategy" class="block" aria-labelledby="strategy-h">
-      <div class="section-head"><h2 id="strategy-h">모의 전략 성과</h2></div>
+      <div class="section-head"><h2 id="strategy-h">V1 모의 전략 성과</h2></div>
       <dl class="rules">
         <div><dt>{STRATEGY_LABEL.base}</dt><dd>모델의 1순위 추천을 매수합니다.</dd></div>
         <div><dt>{STRATEGY_LABEL.second}</dt><dd>그날 점검을 마친 최종 2순위를 같은 방식으로 따로 기록합니다. 없는 날은 현금이며, 실전 매매에는 쓰지 않습니다.</dd></div>

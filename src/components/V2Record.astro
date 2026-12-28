@@ -1,0 +1,139 @@
+---
+// /research/#v2: the whole V2 paper record. Every figure comes from the record itself; the page computes nothing.
+import { formatResearchDate, formatStamp } from '../utils/research';
+import { COSTS, md, pctText, RANKS, tone, V2_STATUS, v2Record as rec } from '../utils/v2-record';
+import type { V2Figures, V2Run } from '../utils/v2-record';
+const ROWS: [string, (f: V2Figures) => string][] = [
+  ['하루 평균', (f) => pctText(f.meanPct, '계산 불가')], ['하루 중앙값', (f) => pctText(f.medianPct, '계산 불가')],
+  ['승률', (f) => (f.winPct === null ? '계산 불가' : `${f.winPct.toFixed(1)}%`)], ['최대낙폭', (f) => pctText(f.mddPct)],
+  ['Profit Factor', (f) => (f.profitFactor === null ? '계산 불가' : f.profitFactor.toFixed(2))], ['최대 연속 손실', (f) => `${f.losingStreak}일`]];
+const models = rec?.models ?? [];
+const latest = models.map((m) => m.days.at(-1)?.date).filter((d): d is string => Boolean(d)).sort().at(-1);
+const dates = [...new Set(models.flatMap((m) => m.days.map((d) => d.date)))].sort().reverse();
+const months = [...new Set(models.flatMap((m) => Object.keys(m.stats?.first.gross.months ?? {})))].sort().reverse();
+const state = (run?: V2Run) => (run ? V2_STATUS[run.status] : '기록 없음');
+// One line per model on a shared axis, starting at 0 % the day before the first record; a gap where a price is missing.
+const COLORS = ['rgb(var(--cyan))', 'rgb(var(--violet))'];
+const charts = RANKS.flatMap(([rank, key]) => COSTS.map(([cost, costLabel]) => {
+  const axis = [...dates].reverse(), lines = models.map((m) => axis.map((d) => m.days.find((r) => r.date === d)?.[key]?.[`${cost}CumPct`]));
+  const known = lines.flat().filter((v): v is number => typeof v === 'number');
+  const hi = Math.max(1, Math.ceil(Math.max(0, ...known))), lo = Math.min(0, Math.floor(Math.min(0, ...known)));
+  const x = (i: number) => 5 + ((i + 1) / axis.length) * 500, y = (v: number) => 12 + ((hi - v) / (hi - lo)) * 150;
+  return { rank, cost, costLabel, axis, hi, lo, y, count: known.length, lines: lines.map((line) => {
+    const pts = line.map((v, i) => (typeof v === 'number' ? { x: x(i), y: y(v), v, d: axis[i]! } : null));
+    const path = [{ x: 5, y: y(0) }, ...pts].map((p, i, all) => (p ? `${i && all[i - 1] ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}` : '')).join(' ');
+    return { pts, path };
+  }) };
+}));
+---
+<section id="v2" class="v2" aria-labelledby="v2-h">
+  <div class="section-head"><h2 id="v2-h">V2 연구용 모의 추천</h2><span class="meta">{rec?.startDate ? `${md(rec.startDate)}부터` : '집계 전'}</span></div>
+  <p class="lead">코스피200을 공시, 수급·거래량, 가격·변동성 세 규칙으로 거른 뒤 최대 6종목을 두 공개 AI 모델이 따로 판단합니다. <strong>뉴스와 검색은 쓰지 않고, 실제 주문에도 연결하지 않습니다.</strong> V1 성과나 실전 운용 성과와 합산하지 않습니다.</p>
+  {!latest ? <p class="empty">첫 자동 추천 전입니다{rec && ` (${md(rec.firstDay)}부터 예정)`}.</p> : <>
+    <h3>{formatResearchDate(new Date(`${latest}T00:00:00+09:00`))} 추천</h3>
+    <div class="cards">{models.map((m) => { const run = m.days.find((d) => d.date === latest); return (
+      <article>
+        <h4>{m.label} <small>{run?.publishedAt ? `확정 ${formatStamp(run.publishedAt, false)}` : state(run)}</small></h4>
+        {run?.picks.length ? run.picks.map((p) => (
+          <details open={p.rank === 1}>
+            <summary><b>{p.rank}순위 {p.name}</b> <small>{p.ticker} · {p.selector} · 신뢰도 {p.confidence}</small></summary>
+            <h5>추천 이유</h5><ul>{p.reasons.map((t) => <li>{t}</li>)}</ul>
+            <h5>위험 요소</h5><ul>{p.risks.map((t) => <li>{t}</li>)}</ul>
+          </details>
+        )) : <p class="empty">{state(run)}{(run?.noPickReason || run?.detail) && ` · ${run?.noPickReason || run?.detail}`}</p>}
+      </article>); })}</div>
+    {rec?.candidates && rec.candidates.date === latest && <p class="fine">그날 후보: {rec.candidates.list.map((c) => `${c.name}(${c.selector})`).join(', ') || '기준을 통과한 종목 없음'}</p>}
+
+    <h3>모델별 모의 성과</h3>
+    <div class="cards">{models.map((m) => (
+      <article>
+        <h4>{m.label}</h4>
+        {m.stats ? RANKS.map(([rank, key, label]) => COSTS.map(([cost, costLabel]) => { const s = m.stats![key], f = s[cost]; return (
+          <div data-rank-view={rank}><div data-cost-view={cost}>
+            <p class="big"><strong class={tone(f.cumPct)}>{pctText(f.cumPct)}</strong> <small>{label} 누적 · {costLabel}</small></p>
+            {s.smallSample && <p class="small-sample">표본 부족 · 추천 {s.picks}일 (30일 미만)</p>}
+            <dl>{ROWS.map(([name, show]) => <div><dt>{name}</dt><dd>{show(f)}</dd></div>)}</dl>
+            <p class="fine">거래일 {s.days}일 · 추천 {s.picks} · 추천 없음 {s.none} · 실행 실패 {s.failed}{s.open > 0 && ` · 가격 미확정 ${s.open}`}</p>
+          </div></div>); })) : <p class="empty">첫 장 마감 뒤에 집계합니다.</p>}
+      </article>))}</div>
+
+    {charts.some((c) => c.count) && <>
+      <h3>누적 추이</h3>
+      {charts.map((c) => <div data-rank-view={c.rank}><div data-cost-view={c.cost}>
+        <ul class="legend">{models.map((m, i) => <li><i style={`background:${COLORS[i]}`}></i>{m.label}</li>)}</ul>
+        <svg viewBox="0 0 560 190" role="img" aria-label={`${c.rank}순위 누적 모의 수익률, ${c.costLabel}`}>
+          {[...new Set([c.hi, 0, c.lo])].map((t) => <g><line x1="5" x2="505" y1={c.y(t)} y2={c.y(t)} /><text x="555" y={c.y(t) + 4} text-anchor="end">{t}%</text></g>)}
+          {c.lines.map((l, i) => <g style={`color:${COLORS[i]}`}><path d={l.path} />{l.pts.map((p) => p && <circle cx={p.x} cy={p.y} r="4"><title>{models[i]!.label} {md(p.d)} {pctText(p.v)}</title></circle>)}</g>)}
+          <text x="5" y="185">시작 0%</text><text x="505" y="185" text-anchor="end">{md(c.axis.at(-1)!)}</text>
+        </svg>
+      </div></div>)}
+    </>}
+
+    {months.length > 0 && <>
+      <h3>월별 수익률</h3>
+      <div class="scroll"><table><thead><tr><th scope="col">월</th>{models.map((m) => <th scope="col" class="num">{m.label}</th>)}</tr></thead>
+        <tbody>{months.map((mo) => <tr><th scope="row">{mo.replace('-', '.')}</th>{models.map((m) => <td class="num">{RANKS.map(([rank, key]) => <span data-rank-view={rank}>{COSTS.map(([cost]) => { const v = m.stats?.[key][cost].months[mo]; return <span class={tone(v)} data-cost-view={cost}>{pctText(v, '기록 없음')}</span>; })}</span>)}</td>)}</tr>)}</tbody></table></div>
+    </>}
+
+    <h3>날짜별 기록</h3>
+    <div class="scroll"><table><thead><tr><th scope="col">날짜</th>{models.map((m) => <th scope="col">{m.label}</th>)}</tr></thead>
+      <tbody>{dates.slice(0, 40).map((d) => <tr><th scope="row">{md(d)}</th>{models.map((m) => { const run = m.days.find((r) => r.date === d); return <td>{RANKS.map(([rank, key]) => { const pick = run?.picks.find((p) => String(p.rank) === rank), f = run?.[key]; return <span class="cell" data-rank-view={rank}>{pick ? pick.name : run?.picks.length ? '없음' : state(run)}{pick && COSTS.map(([cost]) => <b class={tone(f?.[`${cost}Pct`])} data-cost-view={cost}>{f ? pctText(f[`${cost}Pct`]) : '장 마감 전'}{f && !f.final && f.kind === 'pick' && ' 잠정'}</b>)}</span>; })}</td>; })}</tr>)}</tbody></table></div>
+  </>}
+
+  {rec && rec.groups.length > 0 && <>
+    <h3>AI가 더한 가치 비교</h3>
+    <p class="fine">같은 날 같은 후보를 규칙만으로 골랐을 때와 비교합니다. AI를 추가로 호출하지 않고, 규칙은 첫 결과가 나오기 전에 정했습니다. 다음 거래일 아침에 확정 가격으로 집계합니다. <span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> 기준입니다.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">비교군</th><th scope="col" class="num">누적</th><th scope="col" class="num">중앙값</th><th scope="col" class="num">승률</th><th scope="col" class="num">최대낙폭</th><th scope="col" class="num">최고 3일 제외</th><th scope="col" class="num">매수일</th></tr></thead>
+      <tbody>{rec.groups.map((g) => <tr><th scope="row">{g.label}</th>
+        {([(f: V2Figures) => pctText(f.cumPct), (f: V2Figures) => pctText(f.medianPct, '-'), (f: V2Figures) => (f.winPct === null ? '-' : `${f.winPct.toFixed(0)}%`), (f: V2Figures) => pctText(f.mddPct), (f: V2Figures) => (f.exBest3Pct === null ? '-' : pctText(f.exBest3Pct))]).map((show) => <td class="num">{COSTS.map(([cost]) => <span data-cost-view={cost}>{show(g.stats[cost])}</span>)}</td>)}
+        <td class="num">{g.stats.picks}/{g.stats.days}</td></tr>)}</tbody></table></div>
+  </>}
+
+  <details class="terms"><summary>계산 기준</summary>
+    <p>정규장 시가에 사서 정규장 종가에 파는 것으로 가정한 모의 성과이며 실제 매매가 아닙니다. 추천이 없는 날은 현금(0%), 실행 실패는 따로 셉니다. 가격이 없으면 0%로 채우지 않고 미확정으로 둡니다. 당일 종가는 잠정값이며 다음 거래일에 확정합니다. 비용 후 추정은 수수료(매수·매도 각 0.0136%)와 매도 세금 0.20%를 뺀 값이고, 체결 오차(슬리피지)와 시장충격은 넣지 않았습니다. 신뢰도는 수익 확률이 아닙니다.</p>
+    <p>{rec && `전략 ${rec.strategy} · `}{models.map((m) => `${m.label} ${m.model.replace('@cf/', '')}`).join(' · ')}</p>
+  </details>
+  {rec?.pretest && <details class="terms"><summary>{md(rec.pretest.date)} 사전 시험 (성과 미포함)</summary>
+    <p>{rec.pretest.note}</p><ul>{rec.pretest.models.map((m) => <li>{m.label}: {m.picks.map((p, i) => `${i + 1}순위 ${p}`).join(', ')}</li>)}</ul></details>}
+</section>
+<style>
+  .v2 { margin-top: clamp(3rem, 6vw, 4.5rem); }
+  .section-head h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
+  .lead { max-width: 60rem; color: var(--muted); }
+  h3 { margin: 2rem 0 .75rem; font: 700 1.05rem var(--display); }
+  h4 { margin: 0 0 .5rem; font: 700 1rem var(--body); }
+  h5 { margin: .75rem 0 .25rem; color: var(--muted); font: 600 .85rem var(--body); }
+  small, .fine { color: var(--faint); font-size: .82rem; font-weight: 500; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem clamp(1.5rem, 4vw, 3rem); }
+  article { min-width: 0; padding-top: 1rem; border-top: 1px solid var(--line-strong); }
+  ul { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .92rem; }
+  li + li { margin-top: .35rem; }
+  summary { min-height: 2.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; cursor: pointer; }
+  .big { margin: 0; }
+  .big strong { font: 800 1.7rem var(--display); font-variant-numeric: tabular-nums; }
+  .small-sample { margin: .25rem 0; color: #F5C451; font-size: .82rem; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .75rem 1rem; margin: .75rem 0; }
+  dt { color: var(--faint); font-size: .8rem; }
+  dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 1.25rem; padding: 0; list-style: none; }
+  .legend li { margin: 0; }
+  .legend i { display: inline-block; width: 1rem; height: 2px; margin-right: .4rem; vertical-align: middle; }
+  svg { display: block; width: 100%; max-width: 46rem; }
+  svg line { stroke: var(--line); }
+  svg text { fill: var(--faint); font: 500 11px var(--body); }
+  svg path { fill: none; stroke: currentColor; stroke-width: 2; }
+  svg circle { fill: currentColor; stroke: var(--bg); stroke-width: 2; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .55rem 1rem .55rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; font-size: .92rem; }
+  thead th { color: var(--faint); font-size: .8rem; white-space: nowrap; }
+  tbody th { color: var(--muted); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cell b { margin-left: .5rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .up { color: #FF7A6E; }
+  .down { color: #7FA6FF; }
+  .empty { color: var(--muted); }
+  .terms { border-top: 1px solid var(--line); }
+  .terms p { color: var(--muted); font-size: .9rem; max-width: 60rem; }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr; } }
+</style>

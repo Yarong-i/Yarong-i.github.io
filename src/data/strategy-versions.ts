@@ -3,7 +3,7 @@
 // a recorded id that is not listed here is shown under its id, so a new version needs one line for its name only.
 export const STRATEGY_VERSIONS: { id: string; name: string }[] = [
   { id: 'V1', name: '기존 선별기 + 뉴스 자료' },
-  { id: 'V2', name: '신규 3유형 선별기 + AI 웹 조사' },
+  { id: 'V2', name: '신규 3유형 선별기 · 공시와 시세만, 뉴스 없음' },
 ];
 const order = (id: string) => Number(id.slice(1));
 /** Listed versions and any recorded one, in version order. */

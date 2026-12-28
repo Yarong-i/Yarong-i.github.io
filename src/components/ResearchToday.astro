@@ -12,6 +12,7 @@ import {
 } from '../utils/research';
 import ViewToggle from './ViewToggle.astro';
 import { versionIds, versionName } from '../data/strategy-versions';
+import { v2Record } from '../utils/v2-record';
 // titled: the page already heads this block (Home's 오늘의 추천), so the label is kept only when the record is
 // not today's (최근 주식 연구 · 최근 기록) and removed when it is - the two titles never repeat.
 // days: every research day, for the figures of one strategy version (전략 버전 filter).
@@ -67,7 +68,7 @@ const dates = (list: string[]) => list.map((d) => short(d)).join(', ');
   {day && day.data.market === 'open' && day.data.models.length > 0 && (
     <>
       <ViewToggle versions={versions} />
-      <p class="perf-label">{versions.length > 0 && <span class="ver"><span data-version-view="all">전체 기간</span>{versions.map((v) => <span data-version-view={v}>전략 {v} · {versionName(v)}{!recorded.some((r) => r.id === v) && ' · 운용 예정'}</span>)}</span>}<strong><span data-rank-view="1">기본 1순위 전략</span><span data-rank-view="2">2순위 연구 기록</span> · 모의 성과</strong>{startDate ? <span data-version-view="all">누적 시작 {short(startDate)}</span> : starts.length > 1 && <span data-version-view="all">누적 기간은 모델별</span>}<span><span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> · 실제 주문 아님</span></p>
+      <p class="perf-label">{versions.length > 0 && <span class="ver"><span data-version-view="all">전체 기간</span>{versions.map((v) => <span data-version-view={v}>전략 {v} · {versionName(v)}{!recorded.some((r) => r.id === v) && !(v === 'V2' && v2Record?.startDate) && ' · 운용 예정'}</span>)}</span>}<strong><span data-rank-view="1">기본 1순위 전략</span><span data-rank-view="2">2순위 연구 기록</span> · 모의 성과</strong>{startDate ? <span data-version-view="all">누적 시작 {short(startDate)}</span> : starts.length > 1 && <span data-version-view="all">누적 기간은 모델별</span>}<span><span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> · 실제 주문 아님</span></p>
       <table class="picks">
         <caption class="sr-only">{iso} 모델별 추천과 모의 성과</caption>
         <thead><tr><th scope="col">모델</th><th scope="col">추천 종목</th><th scope="col" class="num c-score">점수</th><th scope="col" class="num c-day">하루 수익률</th><th scope="col" class="num c-cum">누적 수익률</th></tr></thead>

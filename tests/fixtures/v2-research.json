@@ -1,0 +1,1170 @@
+{
+ "strategy": "V2_CF_NO_NEWS_V1",
+ "firstDay": "2030-03-04",
+ "startDate": "2030-03-04",
+ "news": false,
+ "orders": false,
+ "models": [
+  {
+   "key": "gpt_oss_120b",
+   "label": "GPT-OSS-120B",
+   "model": "@cf/openai/gpt-oss-120b",
+   "days": [
+    {
+     "date": "2030-03-04",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-04T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-04",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -1.57,
+      "netPct": -1.8,
+      "grossCumPct": -1.5700000000000047,
+      "netCumPct": -1.8000000000000016,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-04",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 0.27,
+      "netPct": 0.04000000000000001,
+      "grossCumPct": 0.26999999999999247,
+      "netCumPct": 0.039999999999995595,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-05",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-05T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-05",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -0.78,
+      "netPct": -1.01,
+      "grossCumPct": -2.337754000000003,
+      "netCumPct": -2.7918200000000004,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-05",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 0.62,
+      "netPct": 0.39,
+      "grossCumPct": 0.8916739999999868,
+      "netCumPct": 0.43015600000000376,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-06",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-06T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-06",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 0.75,
+      "netPct": 0.52,
+      "grossCumPct": -1.6052871550000014,
+      "netCumPct": -2.286337463999988,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-06",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -2.61,
+      "netPct": -2.84,
+      "grossCumPct": -1.7415986914000148,
+      "netCumPct": -2.422060430399997,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-07",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-07T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-07",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -2.92,
+      "netPct": -3.15,
+      "grossCumPct": -4.478412770074003,
+      "netCumPct": -5.36431783388398,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-07",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 2.02,
+      "netPct": 1.79,
+      "grossCumPct": 0.24322101503371218,
+      "netCumPct": -0.6754153121041551,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-08",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-08T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-08",
+      "kind": "pick",
+      "final": false,
+      "grossPct": -1.44,
+      "netPct": -1.67,
+      "grossCumPct": -5.8539236261849315,
+      "netCumPct": -6.944733726058128,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-08",
+      "kind": "pick",
+      "final": false,
+      "grossPct": -1.59,
+      "netPct": -1.82,
+      "grossCumPct": -1.350646199105321,
+      "netCumPct": -2.483122753423861,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    }
+   ],
+   "stats": {
+    "first": {
+     "days": 5,
+     "picks": 5,
+     "none": 0,
+     "failed": 0,
+     "open": 0,
+     "smallSample": true,
+     "gross": {
+      "cumPct": -5.8539236261849315,
+      "meanPct": -1.1919999999999997,
+      "medianPct": -1.44,
+      "winPct": 20.0,
+      "profitFactor": 0.11177347242921015,
+      "mddPct": -5.8539236261849315,
+      "losingStreak": 2,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -5.8539236261849315
+      }
+     },
+     "net": {
+      "cumPct": -6.944733726058128,
+      "meanPct": -1.422,
+      "medianPct": -1.67,
+      "winPct": 20.0,
+      "profitFactor": 0.06815203145478375,
+      "mddPct": -6.944733726058128,
+      "losingStreak": 2,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -6.944733726058128
+      }
+     }
+    },
+    "second": {
+     "days": 5,
+     "picks": 5,
+     "none": 0,
+     "failed": 0,
+     "open": 0,
+     "smallSample": true,
+     "gross": {
+      "cumPct": -1.350646199105321,
+      "meanPct": -0.25799999999999995,
+      "medianPct": 0.27,
+      "winPct": 60.0,
+      "profitFactor": 0.6928571428571428,
+      "mddPct": -2.610000000000001,
+      "losingStreak": 1,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -1.350646199105321
+      }
+     },
+     "net": {
+      "cumPct": -2.483122753423861,
+      "meanPct": -0.4879999999999999,
+      "medianPct": 0.04000000000000001,
+      "winPct": 60.0,
+      "profitFactor": 0.47639484978540775,
+      "mddPct": -2.900800784799995,
+      "losingStreak": 1,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -2.483122753423861
+      }
+     }
+    }
+   }
+  },
+  {
+   "key": "qwen38_27b",
+   "label": "Qwen3.8-27B",
+   "model": "@cf/qwen/qwen3.8-27b",
+   "days": [
+    {
+     "date": "2030-03-04",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-04T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-04",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 2.97,
+      "netPct": 2.74,
+      "grossCumPct": 2.970000000000006,
+      "netCumPct": 2.740000000000009,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-04",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -0.18,
+      "netPct": -0.41000000000000003,
+      "grossCumPct": -0.18000000000000238,
+      "netCumPct": -0.40999999999999925,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-05",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-05T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-05",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 2.02,
+      "netPct": 1.79,
+      "grossCumPct": 5.049994000000013,
+      "netCumPct": 4.579046000000009,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-05",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -0.14,
+      "netPct": -0.37,
+      "grossCumPct": -0.3197479999999975,
+      "netCumPct": -0.7784830000000076,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-06",
+     "status": "failed",
+     "picks": [],
+     "detail": "응답 시간 초과",
+     "first": {
+      "date": "2030-03-06",
+      "kind": "failed",
+      "final": true,
+      "grossPct": 0,
+      "netPct": 0,
+      "grossCumPct": 5.049994000000013,
+      "netCumPct": 4.579046000000009
+     },
+     "second": {
+      "date": "2030-03-06",
+      "kind": "failed",
+      "final": true,
+      "grossPct": 0,
+      "netPct": 0,
+      "grossCumPct": -0.3197479999999975,
+      "netCumPct": -0.7784830000000076
+     }
+    },
+    {
+     "date": "2030-03-07",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-07T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-07",
+      "kind": "pick",
+      "final": true,
+      "grossPct": 0.83,
+      "netPct": 0.6,
+      "grossCumPct": 5.921908950200017,
+      "netCumPct": 5.206520276000015,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-07",
+      "kind": "pick",
+      "final": true,
+      "grossPct": -2.1,
+      "netPct": -2.33,
+      "grossCumPct": -2.4130332919999997,
+      "netCumPct": -3.0903443461000046,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    },
+    {
+     "date": "2030-03-08",
+     "status": "published",
+     "picks": [
+      {
+       "rank": 1,
+       "ticker": "000001",
+       "name": "시험종목 가나다라마바사",
+       "selector": "수급·거래량형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      },
+      {
+       "rank": 2,
+       "ticker": "000002",
+       "name": "시험종목 나",
+       "selector": "공시형",
+       "score": 80.5,
+       "confidence": "보통",
+       "reasons": [
+        "외국인과 기관의 순매수가 크다 [외국인·기관 순매수 전일 +834억원(시가총액의 +0.88%)]",
+        "거래대금이 평소보다 많다"
+       ],
+       "risks": [
+        "최근 오른 뒤의 되돌림 위험 [5일 수익률 +10.0%]",
+        "새 공시가 없다"
+       ]
+      }
+     ],
+     "publishedAt": "2030-03-08T08:24:10+09:00",
+     "first": {
+      "date": "2030-03-08",
+      "kind": "pick",
+      "final": false,
+      "grossPct": 0.81,
+      "netPct": 0.5800000000000001,
+      "grossCumPct": 6.779876412696639,
+      "netCumPct": 5.816718093600826,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     },
+     "second": {
+      "date": "2030-03-08",
+      "kind": "pick",
+      "final": false,
+      "grossPct": 2.21,
+      "netPct": 1.98,
+      "grossCumPct": -0.2563613277531962,
+      "netCumPct": -1.1715331641527826,
+      "ticker": "1",
+      "name": "시험종목",
+      "open": 100,
+      "close": 101
+     }
+    }
+   ],
+   "stats": {
+    "first": {
+     "days": 5,
+     "picks": 4,
+     "none": 0,
+     "failed": 1,
+     "open": 0,
+     "smallSample": true,
+     "gross": {
+      "cumPct": 6.779876412696639,
+      "meanPct": 1.6575000000000002,
+      "medianPct": 2.02,
+      "winPct": 100.0,
+      "profitFactor": null,
+      "mddPct": 0,
+      "losingStreak": 0,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": 6.779876412696639
+      }
+     },
+     "net": {
+      "cumPct": 5.816718093600826,
+      "meanPct": 1.4275,
+      "medianPct": 1.79,
+      "winPct": 100.0,
+      "profitFactor": null,
+      "mddPct": 0,
+      "losingStreak": 0,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": 5.816718093600826
+      }
+     }
+    },
+    "second": {
+     "days": 5,
+     "picks": 4,
+     "none": 0,
+     "failed": 1,
+     "open": 0,
+     "smallSample": true,
+     "gross": {
+      "cumPct": -0.2563613277531962,
+      "meanPct": -0.05249999999999999,
+      "medianPct": -0.14,
+      "winPct": 25.0,
+      "profitFactor": 0.9132231404958678,
+      "mddPct": -2.4130332919999997,
+      "losingStreak": 3,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -0.2563613277531962
+      }
+     },
+     "net": {
+      "cumPct": -1.1715331641527826,
+      "meanPct": -0.2825000000000001,
+      "medianPct": -0.37,
+      "winPct": 25.0,
+      "profitFactor": 0.6366559485530546,
+      "mddPct": -3.0903443461000046,
+      "losingStreak": 3,
+      "exBest3Pct": null,
+      "months": {
+       "2030-03": -1.1715331641527826
+      }
+     }
+    }
+   }
+  }
+ ],
+ "candidates": {
+  "date": "2030-03-08",
+  "status": "SELECTED",
+  "list": [
+   {
+    "name": "시험종목 가나다라마바사",
+    "ticker": "000001",
+    "selector": "수급·거래량형",
+    "score": 80.5
+   },
+   {
+    "name": "시험종목 나",
+    "ticker": "000002",
+    "selector": "공시형",
+    "score": 30
+   }
+  ]
+ },
+ "groups": [
+  {
+   "key": "A",
+   "label": "후보 전체 동일 비중",
+   "stats": {
+    "days": 5,
+    "picks": 5,
+    "none": 0,
+    "failed": 0,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": -5.8539236261849315,
+     "meanPct": -1.1919999999999997,
+     "medianPct": -1.44,
+     "winPct": 20.0,
+     "profitFactor": 0.11177347242921015,
+     "mddPct": -5.8539236261849315,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -5.8539236261849315
+     }
+    },
+    "net": {
+     "cumPct": -6.944733726058128,
+     "meanPct": -1.422,
+     "medianPct": -1.67,
+     "winPct": 20.0,
+     "profitFactor": 0.06815203145478375,
+     "mddPct": -6.944733726058128,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -6.944733726058128
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "B",
+   "label": "후보 중 전일 외국인·기관 순매수/시가총액 최대",
+   "stats": {
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": 6.779876412696639,
+     "meanPct": 1.6575000000000002,
+     "medianPct": 2.02,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 6.779876412696639
+     }
+    },
+    "net": {
+     "cumPct": 5.816718093600826,
+     "meanPct": 1.4275,
+     "medianPct": 1.79,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 5.816718093600826
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "C",
+   "label": "후보 중 전일 거래대금/20일 중앙값 최대",
+   "stats": {
+    "days": 5,
+    "picks": 5,
+    "none": 0,
+    "failed": 0,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": -5.8539236261849315,
+     "meanPct": -1.1919999999999997,
+     "medianPct": -1.44,
+     "winPct": 20.0,
+     "profitFactor": 0.11177347242921015,
+     "mddPct": -5.8539236261849315,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -5.8539236261849315
+     }
+    },
+    "net": {
+     "cumPct": -6.944733726058128,
+     "meanPct": -1.422,
+     "medianPct": -1.67,
+     "winPct": 20.0,
+     "profitFactor": 0.06815203145478375,
+     "mddPct": -6.944733726058128,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -6.944733726058128
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "D",
+   "label": "GPT-OSS-120B 1순위",
+   "stats": {
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": 6.779876412696639,
+     "meanPct": 1.6575000000000002,
+     "medianPct": 2.02,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 6.779876412696639
+     }
+    },
+    "net": {
+     "cumPct": 5.816718093600826,
+     "meanPct": 1.4275,
+     "medianPct": 1.79,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 5.816718093600826
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "E",
+   "label": "Qwen3.8-27B 1순위",
+   "stats": {
+    "days": 5,
+    "picks": 5,
+    "none": 0,
+    "failed": 0,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": -5.8539236261849315,
+     "meanPct": -1.1919999999999997,
+     "medianPct": -1.44,
+     "winPct": 20.0,
+     "profitFactor": 0.11177347242921015,
+     "mddPct": -5.8539236261849315,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -5.8539236261849315
+     }
+    },
+    "net": {
+     "cumPct": -6.944733726058128,
+     "meanPct": -1.422,
+     "medianPct": -1.67,
+     "winPct": 20.0,
+     "profitFactor": 0.06815203145478375,
+     "mddPct": -6.944733726058128,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -6.944733726058128
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "F",
+   "label": "두 모델 1순위가 같을 때만",
+   "stats": {
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": 6.779876412696639,
+     "meanPct": 1.6575000000000002,
+     "medianPct": 2.02,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 6.779876412696639
+     }
+    },
+    "net": {
+     "cumPct": 5.816718093600826,
+     "meanPct": 1.4275,
+     "medianPct": 1.79,
+     "winPct": 100.0,
+     "profitFactor": null,
+     "mddPct": 0,
+     "losingStreak": 0,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": 5.816718093600826
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  },
+  {
+   "key": "G",
+   "label": "코스피200 동일 비중",
+   "stats": {
+    "days": 5,
+    "picks": 5,
+    "none": 0,
+    "failed": 0,
+    "open": 0,
+    "smallSample": true,
+    "gross": {
+     "cumPct": -5.8539236261849315,
+     "meanPct": -1.1919999999999997,
+     "medianPct": -1.44,
+     "winPct": 20.0,
+     "profitFactor": 0.11177347242921015,
+     "mddPct": -5.8539236261849315,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -5.8539236261849315
+     }
+    },
+    "net": {
+     "cumPct": -6.944733726058128,
+     "meanPct": -1.422,
+     "medianPct": -1.67,
+     "winPct": 20.0,
+     "profitFactor": 0.06815203145478375,
+     "mddPct": -6.944733726058128,
+     "losingStreak": 2,
+     "exBest3Pct": null,
+     "months": {
+      "2030-03": -6.944733726058128
+     }
+    }
+   },
+   "last": {
+    "date": "2030-03-07",
+    "kind": "pick",
+    "final": true,
+    "grossPct": -2.92,
+    "netPct": -3.15,
+    "grossCumPct": -4.478412770074003,
+    "netCumPct": -5.36431783388398,
+    "ticker": "1",
+    "name": "시험종목",
+    "open": 100,
+    "close": 101
+   }
+  }
+ ],
+ "pretest": {
+  "date": "2026-12-29",
+  "at": "07:53~07:55",
+  "note": "개인 PC에서 한 사전 시험입니다. 공시 설명을 손으로 정리했고 근거 번호와 자동 검증이 없어 정식 조건과 다릅니다. 성과에 넣지 않습니다.",
+  "models": [
+   {
+    "label": "GPT-OSS-120B",
+    "picks": [
+     "LIG디펜스앤에어로스페이스",
+     "효성티앤씨"
+    ]
+   },
+   {
+    "label": "Qwen3.8-27B",
+    "picks": [
+     "LIG디펜스앤에어로스페이스",
+     "농심"
+    ]
+   }
+  ]
+ }
+}

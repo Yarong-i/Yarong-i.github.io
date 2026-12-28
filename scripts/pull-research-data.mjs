@@ -14,6 +14,8 @@ for (const dir of ['research', 'performance']) {
   fs.mkdirSync(to, { recursive: true });
   for (const f of fs.existsSync(from) ? fs.readdirSync(from) : []) if (f.endsWith('.json')) fs.copyFileSync(path.join(from, f), path.join(to, f));
 }
+const v2 = JSON.parse(fs.readFileSync(path.join(tmp, 'research-export.json'), 'utf8')).v2;   // the V2 paper record
+if (v2) { fs.mkdirSync('data', { recursive: true }); fs.writeFileSync(path.join('data', 'v2-research.json'), JSON.stringify(v2)); }
 // The last durable live-trading snapshot (pushed by the server's exporter), shown while the server is off.
 const live = path.join(tmp, 'live', 'live-trading.json');
 if (fs.existsSync(live)) { fs.mkdirSync('data', { recursive: true }); fs.copyFileSync(live, path.join('data', 'live-trading.json')); }

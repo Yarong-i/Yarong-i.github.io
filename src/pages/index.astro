@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PerformanceChart from '../components/home/PerformanceChart.astro';
 import ResearchToday from '../components/ResearchToday.astro';
+import V2Today from '../components/V2Today.astro';
 import LiveTrading from '../components/LiveTrading.astro';
 import LiveVersions from '../components/LiveVersions.astro';
 import { getHomeHistory, getLiveTrading } from '../utils/live-trading-loader';
@@ -70,6 +71,7 @@ const headline = marketDate ? marketDate.toLocaleDateString('ko-KR', { timeZone:
     <div class="d-board">
       <div class="d-table"><h2>모델별 추천 종목</h2>
         <ResearchToday day={latestDay} days={researchDays} performance={performance} titled />
+        <V2Today />
       </div>
       <div class="d-chart"><PerformanceChart days={researchDays} performance={performance} /></div>
       <LiveTrading history={history} live={live} />

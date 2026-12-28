@@ -1,0 +1,51 @@
+---
+// Home: the V2 paper picks of the latest day, one row per model. Its figures are V2's own and never join the V1 table above.
+import { formatStamp } from '../utils/research';
+import { COSTS, md, pctText, RANKS, tone, V2_STATUS, v2Record } from '../utils/v2-record';
+const rows = v2Record?.models.map((m) => ({ m, run: m.days.at(-1), done: m.days.findLast((d) => d.first) })) ?? [];
+const day = rows.map((r) => r.run?.date).filter(Boolean).sort().at(-1);
+---
+<section class="v2t" aria-labelledby="v2t-h" data-v2-block>
+  <div class="head"><h2 id="v2t-h">V2 연구용 모의 추천</h2>{day && <time datetime={day}>{md(day)}</time>}</div>
+  <p class="note">뉴스 미사용 · 실주문 미연결 · <span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span></p>
+  {day ? RANKS.map(([rank, key, label]) => (
+    <table data-rank-view={rank}>
+      <caption class="sr-only">V2 {label} 모의 추천과 성과</caption>
+      <thead><tr><th scope="col">모델</th><th scope="col">{label}</th><th scope="col" class="num">하루</th><th scope="col" class="num">누적</th></tr></thead>
+      <tbody>{rows.map(({ m, run, done }) => {
+        const pick = run?.picks.find((p) => String(p.rank) === rank), today = run?.[key], last = done?.[key];
+        return <tr>
+          <th scope="row">{m.label}{run?.publishedAt && <small>발표 {formatStamp(run.publishedAt, false)}</small>}</th>
+          <td>{pick ? <><strong>{pick.name}</strong><small>{pick.ticker} · {pick.selector}</small></> : <span class="state">{run ? (run.picks.length ? `${label} 없음` : V2_STATUS[run.status]) : '기록 없음'}</span>}</td>
+          {(['Pct', 'CumPct'] as const).map((f) => <td class="num">{COSTS.map(([cost]) => {
+            const d = f === 'Pct' ? today : last, v = d?.[`${cost}${f}`];
+            return <span class={tone(v)} data-cost-view={cost}>{pctText(v)}</span>;
+          })}</td>)}
+        </tr>;
+      })}</tbody>
+    </table>
+  )) : <p class="note">첫 자동 추천 전입니다{v2Record && ` (${md(v2Record.firstDay)}부터 예정)`}.</p>}
+  <a class="more" href="/research/#v2">V2 상세 기록 →</a>
+</section>
+<style>
+  .v2t { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line-strong); }
+  .head { display: flex; align-items: baseline; gap: .75rem; }
+  h2 { margin: 0; font: 700 1.1rem var(--display); }
+  time, .note, small { color: var(--faint); font-size: .82rem; }
+  .note { margin: .25rem 0 .5rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .6rem .5rem .6rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 500; }
+  thead th { color: var(--faint); font-size: .8rem; }
+  tbody th { color: var(--muted); font-weight: 600; font-size: .9rem; }
+  small { display: block; font-weight: 500; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .state { color: var(--muted); }
+  .up { color: #FF7A6E; }
+  .down { color: #7FA6FF; }
+  .more { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-weight: 600; font-size: .9rem; }
+</style>
+<style is:global>
+  html[data-view-version='V1'] [data-v2-block] { display: none; }
+  /* V1's own table, notes and chart have nothing to say about V2 */
+  html[data-view-version='V2'] :is(.d-table [data-research-today] :is(table.picks, .basis, .foot, .links), .d-chart) { display: none; }
+</style>
