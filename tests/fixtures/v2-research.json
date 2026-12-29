@@ -1166,5 +1166,350 @@
     ]
    }
   ]
+ },
+ "compare": {
+  "start": "2026-12-30",
+  "plannedDays": 20,
+  "plannedEnd": "2027-01-28",
+  "through": "2027-01-07",
+  "elapsed": 5,
+  "normalDays": {
+   "v1": 4,
+   "v2": 5
+  },
+  "rows": [
+   {
+    "key": "sonnet",
+    "label": "V1 Sonnet 5",
+    "version": "V1",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 2.2,
+     "meanPct": 0.44,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 0.20000000000000018,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 1.2,
+     "meanPct": 0.24,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -0.8,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": 0.42,
+    "vsCandidatesPct": -0.18
+   },
+   {
+    "key": "fable",
+    "label": "V1 Fable 5.2",
+    "version": "V1",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 3.4,
+     "meanPct": 0.68,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 1.4,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 2.4,
+     "meanPct": 0.48,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 0.3999999999999999,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": 0.42,
+    "vsCandidatesPct": -0.18
+   },
+   {
+    "key": "gpt",
+    "label": "V2 GPT-OSS-120B",
+    "version": "V2",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 0.19999999999999996,
+     "meanPct": 0.04,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.8,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": -0.8,
+     "meanPct": -0.16,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -2.8,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": 0.42,
+    "vsCandidatesPct": -0.18
+   },
+   {
+    "key": "qwen",
+    "label": "V2 Qwen3.8-27B",
+    "version": "V2",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 1.4,
+     "meanPct": 0.28,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -0.6000000000000001,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 0.4,
+     "meanPct": 0.08,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.6,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": 0.42,
+    "vsCandidatesPct": -0.18
+   },
+   {
+    "key": "v1_all",
+    "label": "V1 후보 전체 동일 비중",
+    "version": "V1",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 1.2,
+     "meanPct": 0.24,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -0.8,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 0.2,
+     "meanPct": 0.04,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.8,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": 0.1,
+    "vsCandidatesPct": null
+   },
+   {
+    "key": "v2_all",
+    "label": "V2 후보 전체 동일 비중",
+    "version": "V2",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 0.7,
+     "meanPct": 0.14,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.3,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": -0.3,
+     "meanPct": -0.06,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -2.3,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": -0.2,
+    "vsCandidatesPct": null
+   },
+   {
+    "key": "market",
+    "label": "코스피200 동일 비중",
+    "version": "시장",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 1.5,
+     "meanPct": 0.3,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -0.5,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 0.5,
+     "meanPct": 0.1,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.5,
+     "exBest3Pct": -1.2
+    },
+    "vsMarketPct": null,
+    "vsCandidatesPct": null
+   }
+  ],
+  "fills": [
+   {
+    "key": "sonnet",
+    "label": "Sonnet 5 실제 체결",
+    "version": "V1",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 2.0,
+     "meanPct": 0.4,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 0.0,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 1.0,
+     "meanPct": 0.2,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": -1.0,
+     "exBest3Pct": -1.2
+    }
+   },
+   {
+    "key": "fable",
+    "label": "Fable 5.2 실제 체결",
+    "version": "V1",
+    "days": 5,
+    "picks": 4,
+    "none": 0,
+    "failed": 1,
+    "open": 0,
+    "failPct": 20.0,
+    "gross": {
+     "cumPct": 3.1,
+     "meanPct": 0.62,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 1.1,
+     "exBest3Pct": -1.2
+    },
+    "net": {
+     "cumPct": 2.1,
+     "meanPct": 0.42,
+     "medianPct": 0.31,
+     "winPct": 60.0,
+     "profitFactor": 1.42,
+     "mddPct": -2.1,
+     "exBest1Pct": 0.10000000000000009,
+     "exBest3Pct": -1.2
+    }
+   }
+  ],
+  "days": [
+   {
+    "date": "2026-12-30",
+    "sonnet": "추천",
+    "fable": "추천 없음",
+    "gpt": "추천",
+    "qwen": "실행 실패"
+   },
+   {
+    "date": "2027-01-04",
+    "sonnet": "추천",
+    "fable": "추천 없음",
+    "gpt": "추천",
+    "qwen": "실행 실패"
+   },
+   {
+    "date": "2027-01-05",
+    "sonnet": "추천",
+    "fable": "추천 없음",
+    "gpt": "추천",
+    "qwen": "실행 실패"
+   },
+   {
+    "date": "2027-01-06",
+    "sonnet": "추천",
+    "fable": "추천 없음",
+    "gpt": "추천",
+    "qwen": "실행 실패"
+   },
+   {
+    "date": "2027-01-07",
+    "sonnet": "추천",
+    "fable": "추천 없음",
+    "gpt": "추천",
+    "qwen": "실행 실패"
+   }
+  ]
  }
 }

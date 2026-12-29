@@ -8,10 +8,17 @@ export interface V2Stats { days: number; picks: number; none: number; failed: nu
 export interface V2Pick { rank: number; ticker: string; name: string; selector: string; score: number; confidence: string; reasons: string[]; risks: string[] }
 export interface V2Run { date: string; status: 'published' | 'no-picks' | 'withheld' | 'failed' | 'pending'; publishedAt?: string; detail?: string; noPickReason?: string; picks: V2Pick[]; first?: V2Day; second?: V2Day }
 export interface V2Model { key: string; label: string; model: string; days: V2Run[]; stats?: { first: V2Stats; second: V2Stats } }
+export interface CompareFigures { cumPct: number | null; meanPct: number | null; medianPct: number | null; winPct: number | null; profitFactor: number | null; mddPct: number | null; exBest1Pct: number | null; exBest3Pct: number | null }
+export interface CompareRow { key: string; label: string; days: number; picks: number; none: number; failed: number; open: number; failPct: number; gross: CompareFigures; net: CompareFigures; vsMarketPct?: number | null; vsCandidatesPct?: number | null }
+export interface V1V2 {
+  start: string; plannedDays: number; plannedEnd: string | null; through: string | null; elapsed: number; normalDays?: { v1: number; v2: number };
+  rows: CompareRow[]; fills: CompareRow[]; days: { date: string; sonnet: string; fable: string; gpt: string; qwen: string }[];
+}
 export interface V2Record {
   strategy: string; firstDay: string; startDate: string | null; models: V2Model[];
   candidates: { date: string; status: string; list: { name: string; ticker: string; selector: string; score: number }[] } | null;
   groups: { key: string; label: string; stats: V2Stats; last: V2Day }[];
+  compare?: V1V2 | null;
   pretest?: { date: string; at: string; note: string; models: { label: string; picks: string[] }[] };
 }
 const files = import.meta.glob<V2Record>(['../../data/v2-research.json', '../../tests/fixtures/v2-research.json'], { eager: true, import: 'default' });

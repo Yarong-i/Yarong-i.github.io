@@ -1,0 +1,55 @@
+---
+// /research/#compare: V1 beside V2 over the same sessions. Every figure comes from the research server; the page computes nothing.
+import { COSTS, md, pctText, tone, v2Record } from '../utils/v2-record';
+import type { CompareFigures, CompareRow } from '../utils/v2-record';
+const c = v2Record?.compare;
+const plan = c && `${md(c.start)}${c.plannedEnd ? `~${md(c.plannedEnd)}` : '부터'} ${c.plannedDays}거래일`;
+const num = (v: number | null, unit = '', digits = 2) => (v === null ? '-' : `${v.toFixed(digits)}${unit}`);
+const COLS: [string, (f: CompareFigures) => string, ((f: CompareFigures) => number | null)?][] = [
+  ['누적', (f) => pctText(f.cumPct), (f) => f.cumPct], ['하루 평균', (f) => pctText(f.meanPct, '-')], ['중앙값', (f) => (f.medianPct === null ? '-' : pctText(f.medianPct))], ['승률', (f) => num(f.winPct, '%', 0)],
+  ['Profit Factor', (f) => num(f.profitFactor)], ['최대낙폭', (f) => pctText(f.mddPct)], ['최고 1일 제외', (f) => (f.exBest1Pct === null ? '-' : pctText(f.exBest1Pct))],
+  ['최고 3일 제외', (f) => (f.exBest3Pct === null ? '-' : pctText(f.exBest3Pct))]];
+const gap = (v?: number | null) => (typeof v === 'number' ? `${pctText(v)}p` : '-');
+const tables: [string, string, CompareRow[], boolean][] = c?.elapsed ? [
+  ['모의 성과', '추천 종목을 정규장 시가에 사서 정규장 종가에 팔았다고 가정합니다. 하루 100% 투자, 일별 복리입니다.', c.rows, true],
+  ['실전 체결 성과 (V1)', '실제로 체결된 주문의 손익을 그날 매수금액으로 나눈 값입니다. 모의 성과와 기준이 달라 직접 비교하지 않습니다. 종가까지 다 팔지 못한 날은 미확정입니다.', c.fills, false]] : [];
+---
+{c && <section id="compare" class="cmp" aria-labelledby="cmp-h">
+  <div class="section-head"><h2 id="cmp-h">V1·V2 같은 기간 비교</h2><span class="meta">{plan}</span></div>
+  <p class="lead">V1과 V2는 후보를 고르는 규칙이 서로 다릅니다. 그래서 이 표의 차이를 <strong>AI 모델 자체의 성능 차이로 볼 수 없습니다.</strong> 20거래일 결과는 초기 평가이며 수익성을 입증하지 않습니다.</p>
+  {!c.elapsed ? <p class="empty">집계 전입니다. 첫 거래일의 확정 가격이 나오는 다음 거래일 아침부터 표시합니다.</p> : <>
+    <p class="fine">{md(c.through!)}까지 {c.elapsed}거래일 · 정상 분석 V1 {c.normalDays!.v1}일, V2 {c.normalDays!.v2}일 · <span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span></p>
+    {tables.map(([title, note, rows, paper]) => <>
+      <h3>{title}</h3>
+      <p class="fine">{note}</p>
+      <div class="scroll" tabindex="0" role="region" aria-label={title}><table>
+        <thead><tr><th scope="col">구분</th>{COLS.map(([name]) => <th scope="col" class="num">{name}</th>)}
+          {paper && <><th scope="col" class="num">시장 대비</th><th scope="col" class="num">후보 평균 대비</th><th scope="col" class="num">추천 실패율</th></>}<th scope="col" class="num">{paper ? '매매 가능일' : '체결일'}</th></tr></thead>
+        <tbody>{rows.map((r) => <tr><th scope="row">{r.label}</th>
+          {COLS.map(([, show, value]) => <td class="num">{COSTS.map(([cost]) => <span class={value && tone(value(r[cost]))} data-cost-view={cost}>{show(r[cost])}</span>)}</td>)}
+          {paper && <><td class="num">{gap(r.vsMarketPct)}</td><td class="num">{gap(r.vsCandidatesPct)}</td><td class="num">{num(r.failPct, '%', 0)}</td></>}
+          <td class="num">{r.picks}/{r.days}{r.open > 0 && ` (미확정 ${r.open})`}</td></tr>)}</tbody></table></div>
+    </>)}
+    <details><summary>날짜별 상태</summary>
+      <div class="scroll"><table><thead><tr>{['날짜', 'Sonnet 5', 'Fable 5.2', 'GPT-OSS-120B', 'Qwen3.8-27B'].map((h) => <th scope="col">{h}</th>)}</tr></thead>
+        <tbody>{[...c.days].reverse().map((d) => <tr><th scope="row">{md(d.date)}</th><td>{d.sonnet}</td><td>{d.fable}</td><td>{d.gpt}</td><td>{d.qwen}</td></tr>)}</tbody></table></div></details>
+    <p class="fine">시장 대비와 후보 평균 대비는 추천한 날의 비용 전 하루 평균 차이(%p)입니다. 시장은 코스피200 동일 비중입니다. 추천이 없거나 실패한 날은 현금(0%)으로 두고 따로 셉니다. 가격이 없으면 0%로 채우지 않고 미확정으로 둡니다.</p>
+  </>}
+</section>}
+<style>
+  .cmp { margin-top: clamp(3rem, 6vw, 4.5rem); }
+  .section-head h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
+  .lead { max-width: 60rem; color: var(--muted); }
+  h3 { margin: 2rem 0 .25rem; font: 700 1.05rem var(--display); }
+  .fine { color: var(--faint); font-size: .82rem; font-weight: 500; }
+  .empty { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .55rem 1rem .55rem 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; font-size: .9rem; white-space: nowrap; }
+  thead th { color: var(--faint); font-size: .8rem; }
+  tbody th { color: var(--muted); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  summary { min-height: 2.75rem; display: flex; align-items: center; margin-top: 1rem; cursor: pointer; }
+  .up { color: #FF7A6E; }
+  .down { color: #7FA6FF; }
+</style>
