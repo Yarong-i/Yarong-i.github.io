@@ -13,6 +13,9 @@ const dates = [...new Set(models.flatMap((m) => m.days.map((d) => d.date)))].sor
 const months = [...new Set(models.flatMap((m) => Object.keys(m.stats?.first.gross.months ?? {})))].sort().reverse();
 const state = (run?: V2Run) => (run ? V2_STATUS[run.status] : '기록 없음');
 // One line per model on a shared axis, starting at 0 % the day before the first record; a gap where a price is missing.
+// Comparison groups, fixed before the first result (named here so the empty table already shows them).
+const GROUPS = [['A', '후보 전체 동일 비중'], ['B', '후보 중 전일 외국인·기관 순매수/시가총액 최대'], ['C', '후보 중 전일 거래대금/20일 중앙값 최대'], ['D', 'GPT-OSS-120B 1순위'],
+  ['E', 'Qwen3.8-27B 1순위'], ['F', '두 모델 1순위가 같을 때만'], ['G', '코스피200 동일 비중']] as const;
 const COLORS = ['rgb(var(--cyan))', 'rgb(var(--violet))'];
 const charts = RANKS.flatMap(([rank, key]) => COSTS.map(([cost, costLabel]) => {
   const axis = [...dates].reverse(), lines = models.map((m) => axis.map((d) => m.days.find((r) => r.date === d)?.[key]?.[`${cost}CumPct`]));
@@ -80,13 +83,14 @@ const charts = RANKS.flatMap(([rank, key]) => COSTS.map(([cost, costLabel]) => {
       <tbody>{dates.slice(0, 40).map((d) => <tr><th scope="row">{md(d)}</th>{models.map((m) => { const run = m.days.find((r) => r.date === d); return <td>{RANKS.map(([rank, key]) => { const pick = run?.picks.find((p) => String(p.rank) === rank), f = run?.[key]; return <span class="cell" data-rank-view={rank}>{pick ? pick.name : run?.picks.length ? '없음' : state(run)}{pick && COSTS.map(([cost]) => <b class={tone(f?.[`${cost}Pct`])} data-cost-view={cost}>{f ? pctText(f[`${cost}Pct`]) : '장 마감 전'}{f && !f.final && f.kind === 'pick' && ' 잠정'}</b>)}</span>; })}</td>; })}</tr>)}</tbody></table></div>
   </>}
 
-  {rec && rec.groups.length > 0 && <>
+  {rec && <>
     <h3>AI가 더한 가치 비교</h3>
-    <p class="fine">같은 날 같은 후보를 규칙만으로 골랐을 때와 비교합니다. AI를 추가로 호출하지 않고, 규칙은 첫 결과가 나오기 전에 정했습니다. 다음 거래일 아침에 확정 가격으로 집계합니다. <span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> 기준입니다.</p>
-    <div class="scroll"><table><thead><tr><th scope="col">비교군</th><th scope="col" class="num">누적</th><th scope="col" class="num">중앙값</th><th scope="col" class="num">승률</th><th scope="col" class="num">최대낙폭</th><th scope="col" class="num">최고 3일 제외</th><th scope="col" class="num">매수일</th></tr></thead>
-      <tbody>{rec.groups.map((g) => <tr><th scope="row">{g.label}</th>
-        {([(f: V2Figures) => pctText(f.cumPct), (f: V2Figures) => pctText(f.medianPct, '-'), (f: V2Figures) => (f.winPct === null ? '-' : `${f.winPct.toFixed(0)}%`), (f: V2Figures) => pctText(f.mddPct), (f: V2Figures) => (f.exBest3Pct === null ? '-' : pctText(f.exBest3Pct))]).map((show) => <td class="num">{COSTS.map(([cost]) => <span data-cost-view={cost}>{show(g.stats[cost])}</span>)}</td>)}
-        <td class="num">{g.stats.picks}/{g.stats.days}</td></tr>)}</tbody></table></div>
+    <p class="fine">같은 날 같은 후보를 규칙만으로 골랐을 때와 비교합니다. AI를 추가로 호출하지 않고, 규칙은 첫 결과가 나오기 전에 정했습니다. 하루 결과는 다음 거래일 아침에 확정 가격으로 집계합니다. <span data-cost-view="gross">비용 전</span><span data-cost-view="net">비용 후 추정</span> 기준입니다.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">비교군</th><th scope="col" class="num">최근 하루</th><th scope="col" class="num">누적</th><th scope="col" class="num">중앙값</th><th scope="col" class="num">승률</th><th scope="col" class="num">최대낙폭</th><th scope="col" class="num">최고 3일 제외</th><th scope="col" class="num">매수일</th></tr></thead>
+      <tbody>{GROUPS.map(([key, label]) => { const g = rec?.groups.find((x) => x.key === key); return <tr><th scope="row">{key}. {label}</th>
+        <td class="num">{g ? <>{COSTS.map(([cost]) => <span class={tone(g.last[`${cost}Pct`])} data-cost-view={cost}>{pctText(g.last[`${cost}Pct`])}</span>)}<br /><small>{md(g.last.date)}{g.last.kind === 'none' ? ' 현금' : g.last.kind === 'failed' ? ' 실행 실패' : ''}</small></> : '집계 전'}</td>
+        {([(f: V2Figures) => pctText(f.cumPct), (f: V2Figures) => pctText(f.medianPct, '-'), (f: V2Figures) => (f.winPct === null ? '-' : `${f.winPct.toFixed(0)}%`), (f: V2Figures) => pctText(f.mddPct), (f: V2Figures) => (f.exBest3Pct === null ? '-' : pctText(f.exBest3Pct))]).map((show) => <td class="num">{g ? COSTS.map(([cost]) => <span data-cost-view={cost}>{show(g.stats[cost])}</span>) : '-'}</td>)}
+        <td class="num">{g ? `${g.stats.picks}/${g.stats.days}` : '-'}</td></tr>; })}</tbody></table></div>
   </>}
 
   <details class="terms"><summary>계산 기준</summary>
